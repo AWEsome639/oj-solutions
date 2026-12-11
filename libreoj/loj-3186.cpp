@@ -1,24 +1,23 @@
-#include <bits/stdc++.h>
+#include <cstdio>
+#include <vector>
+#include <algorithm>
 using namespace std;
 typedef long long ll;
-static set<ll> res;
-static void gen(ll rem, ll minf, ll total) {
-    if (rem >= minf && rem >= 2) res.insert(total + rem - 1);
-    for (ll d = minf; d * d <= rem; d++)
-        if (rem % d == 0) gen(rem / d, d, total + d - 1);
+vector<ll> res;
+void dfs(ll rem, ll minf, ll sum) {
+    if (rem >= minf) res.push_back(sum + rem - 1);
+    for (ll d = minf; d * d <= rem; ++d)
+        if (rem % d == 0) dfs(rem / d, d, sum + d - 1);
 }
 int main() {
     ll n;
-    if (!(cin >> n)) return 0;
-    if (n == 1) { cout << "1\n0\n"; return 0; }
-    gen(n, 2, 0);
-    cout << res.size() << "\n";
-    bool first = true;
-    for (set<ll>::iterator it = res.begin(); it != res.end(); ++it) {
-        if (!first) cout << " ";
-        first = false;
-        cout << *it;
-    }
-    cout << "\n";
+    if (scanf("%lld", &n) != 1) return 0;
+    if (n == 1) { puts("1"); puts("0"); return 0; }
+    dfs(n, 2, 0);
+    sort(res.begin(), res.end());
+    res.erase(unique(res.begin(), res.end()), res.end());
+    printf("%d\n", (int)res.size());
+    for (size_t i = 0; i < res.size(); ++i) printf(i ? " %lld" : "%lld", res[i]);
+    putchar('\n');
     return 0;
 }
