@@ -7,8 +7,11 @@ using namespace std;
 static const long long MOD = 1000000007LL;
 static map<long long, long long> memo;
 
+/* 必须把长度也编进 key：只用 key = key*29 + v[i] 时，前导零会与短向量碰撞
+   —— [0,2,2,5,6] 与 [2,2,5,6] 得到同一个 key，于是 k=5 那次（sum 检查不通过、
+   返回 0）把答案污染给了 k=4 那次。实测反例 3 3 3 6 9：正解 1，旧码 0。 */
 static long long encode(const vector<int> &v) {
-    long long key = 0;
+    long long key = (long long)v.size();
     for (size_t i = 0; i < v.size(); ++i) key = key * 29 + v[i];
     return key;
 }
