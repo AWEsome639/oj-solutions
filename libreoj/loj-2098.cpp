@@ -1,159 +1,190 @@
-#include <cstdio>
-#include <cstring>
-#include <vector>
-#include <string>
-#include <algorithm>
+#include <bits/stdc++.h>
 using namespace std;
-typedef unsigned long long u64;
-typedef unsigned __int128 u128;
-static const u64 BASE = 1000000000ULL;
 
-typedef vector<unsigned int> Big; // little endian, base 1e9
+// ---------- big integer (non-negative, base 1e9) ----------
+struct BigInt {
+    static const int BASE = 1000000000;
+    vector<int> v; // little-endian
+    BigInt() {}
+    BigInt(const string &s) {
+        for (int i = (int)s.size(); i > 0; i -= 9) {
+            int j = max(0, i - 9);
+            v.push_back(stoi(s.substr(j, i - j)));
+        }
+        while (v.size() > 1 && v.back() == 0) v.pop_back();
+    }
+    void trim() { while (v.size() > 1 && v.back() == 0) v.pop_back(); }
+    bool isZero() const { return v.size() == 1 && v[0] == 0; }
 
-static Big bigFromStr(const char* s) {
-    int len = (int)strlen(s);
-    Big r;
-    for (int i = len; i > 0; i -= 9) {
-        int st = i - 9; if (st < 0) st = 0;
-        unsigned int v = 0;
-        for (int k = st; k < i; k++) v = v * 10 + (s[k] - '0');
-        r.push_back(v);
-    }
-    while (!r.empty() && r.back() == 0) r.pop_back();
-    return r;
-}
-static void trim(Big& a) { while (!a.empty() && a.back() == 0) a.pop_back(); }
-static Big addSmall(const Big& a, u64 k) {
-    Big r = a;
-    u128 carry = k;
-    for (size_t i = 0; i < r.size() && carry; i++) {
-        u128 cur = (u128)r[i] + carry;
-        r[i] = (unsigned int)(cur % BASE);
-        carry = cur / BASE;
-    }
-    while (carry) { r.push_back((unsigned int)(carry % BASE)); carry /= BASE; }
-    if (r.empty()) r.push_back(0);
-    return r;
-}
-static Big mulSmall(const Big& a, u128 k) {
-    Big r;
-    r.reserve(a.size() + 4);
-    u128 carry = 0;
-    for (size_t i = 0; i < a.size(); i++) {
-        u128 cur = (u128)a[i] * k + carry;
-        r.push_back((unsigned int)(cur % BASE));
-        carry = cur / BASE;
-    }
-    while (carry) { r.push_back((unsigned int)(carry % BASE)); carry /= BASE; }
-    trim(r);
-    return r;
-}
-static Big mulBig(const Big& a, const Big& b) {
-    if (a.empty() || b.empty()) return Big();
-    vector<u64> tmp(a.size() + b.size(), 0);
-    for (size_t i = 0; i < a.size(); i++) {
-        if (!a[i]) continue;
-        u64 carry = 0;
-        for (size_t j = 0; j < b.size(); j++) {
-            u64 cur = (u64)a[i] * b[j] + tmp[i + j] + carry;
-            tmp[i + j] = cur % BASE;
-            carry = cur / BASE;
+    BigInt addSmall(int x) const {
+        BigInt r = *this;
+        long long carry = x;
+        for (size_t i = 0; i < r.v.size() && carry; ++i) {
+            carry += r.v[i];
+            r.v[i] = (int)(carry % BASE);
+            carry /= BASE;
         }
-        size_t idx = i + b.size();
-        while (carry) {
-            u64 cur = tmp[idx] + carry;
-            tmp[idx] = cur % BASE;
-            carry = cur / BASE;
-            idx++;
+        while (carry) { r.v.push_back((int)(carry % BASE)); carry /= BASE; }
+        return r;
+    }
+
+    BigInt mulSmall(int x) const {
+        if (x == 0) return BigInt("0");
+        BigInt r;
+        long long carry = 0;
+        for (size_t i = 0; i < v.size(); ++i) {
+            carry += (long long)v[i] * x;
+            r.v.push_back((int)(carry % BASE));
+            carry /= BASE;
         }
+        while (carry) { r.v.push_back((int)(carry % BASE)); carry /= BASE; }
+        r.trim();
+        return r;
     }
-    Big r(tmp.size());
-    for (size_t i = 0; i < tmp.size(); i++) r[i] = (unsigned int)tmp[i];
-    trim(r);
-    return r;
-}
-static Big divSmall(const Big& a, u64 d) {
-    Big r(a.size());
-    u64 rem = 0;
-    for (int i = (int)a.size() - 1; i >= 0; i--) {
-        u128 cur = (u128)rem * BASE + a[i];
-        r[i] = (unsigned int)(cur / d);
-        rem = (u64)(cur % d);
+
+    BigInt mulBig(const BigInt &o) const {
+        BigInt r;
+        r.v.assign(v.size() + o.v.size(), 0);
+        for (size_t i = 0; i < v.size(); ++i) {
+            long long carry = 0;
+            for (size_t j = 0; j < o.v.size(); ++j) {
+                long long cur = r.v[i + j] + (long long)v[i] * o.v[j] + carry;
+                r.v[i + j] = (int)(cur % BASE);
+                carry = cur / BASE;
+            }
+            if (carry) r.v[i + o.v.size()] += (int)carry;
+        }
+        r.trim();
+        return r;
     }
-    trim(r);
-    return r;
-}
-static Big addBig(const Big& a, const Big& b) {
-    Big r;
-    size_t n = max(a.size(), b.size());
-    r.resize(n);
-    u64 carry = 0;
-    for (size_t i = 0; i < n; i++) {
-        u64 cur = carry + (i < a.size() ? a[i] : 0) + (i < b.size() ? b[i] : 0);
-        r[i] = (unsigned int)(cur % BASE);
-        carry = cur / BASE;
+
+    int divSmall(int x) { // exact division, return remainder
+        long long rem = 0;
+        for (int i = (int)v.size() - 1; i >= 0; --i) {
+            long long cur = rem * BASE + v[i];
+            v[i] = (int)(cur / x);
+            rem = cur % x;
+        }
+        trim();
+        return (int)rem;
     }
-    if (carry) r.push_back((unsigned int)carry);
-    return r;
+
+    BigInt add(const BigInt &o) const {
+        BigInt r;
+        long long carry = 0;
+        size_t i = 0;
+        while (i < v.size() || i < o.v.size() || carry) {
+            long long cur = carry;
+            if (i < v.size()) cur += v[i];
+            if (i < o.v.size()) cur += o.v[i];
+            r.v.push_back((int)(cur % BASE));
+            carry = cur / BASE;
+            ++i;
+        }
+        return r;
+    }
+
+    string toString() const {
+        if (v.empty()) return "0";
+        string s = to_string(v.back());
+        for (int i = (int)v.size() - 2; i >= 0; --i) {
+            string part = to_string(v[i]);
+            s += string(9 - part.size(), '0') + part;
+        }
+        return s;
+    }
+};
+
+// decimal string subtraction a - b, assuming a >= b; returns small integer diff
+int subtractSmall(const string &a, const string &b) {
+    string x = a, y = b;
+    reverse(x.begin(), x.end());
+    reverse(y.begin(), y.end());
+    vector<int> res(x.size(), 0);
+    for (size_t i = 0; i < x.size(); ++i) {
+        int d = x[i] - '0';
+        if (i < y.size()) d -= y[i] - '0';
+        if (d < 0) { d += 10; res[i + 1]--; }
+        res[i] += d;
+    }
+    int val = 0, mul = 1;
+    for (size_t i = 0; i < x.size(); ++i) {
+        val += res[i] * mul;
+        mul *= 10;
+    }
+    return val;
 }
-static void printBig(const Big& a) {
-    if (a.empty()) { printf("0\n"); return; }
-    printf("%u", a.back());
-    for (int i = (int)a.size() - 2; i >= 0; i--) printf("%09u", a[i]);
-    printf("\n");
+
+// 2x2 matrix modulo MOD
+const int MOD = 3389;
+struct Mat { int a[2][2]; };
+Mat matMul(const Mat &x, const Mat &y) {
+    Mat z;
+    for (int i = 0; i < 2; ++i)
+        for (int j = 0; j < 2; ++j) {
+            z.a[i][j] = 0;
+            for (int k = 0; k < 2; ++k)
+                z.a[i][j] = (z.a[i][j] + (long long)x.a[i][k] * y.a[k][j]) % MOD;
+        }
+    return z;
+}
+
+Mat matPowDecimal(const Mat &A, const string &exp) {
+    Mat res = {{{1, 0}, {0, 1}}};
+    Mat digit[10];
+    digit[0] = res;
+    for (int d = 1; d <= 9; ++d) digit[d] = matMul(digit[d - 1], A);
+    for (char c : exp) {
+        // res = res^10 * digit[c]
+        Mat p = res;
+        p = matMul(p, p);
+        Mat p4 = matMul(p, p);
+        Mat p8 = matMul(p4, p4);
+        Mat p10 = matMul(p8, p);
+        res = matMul(p10, digit[c - '0']);
+    }
+    return res;
 }
 
 int main() {
-    static char nStr[4000], mStr[4000];
-    long long t;
-    if (scanf("%s", nStr) != 1) return 0;
-    if (scanf("%lld", &t) != 1) return 0;
-    if (scanf("%s", mStr) != 1) return 0;
-    // d = n - m (0..5)
-    int d = 0;
-    while (strcmp(nStr, mStr) != 0) {
-        int L = (int)strlen(nStr);
-        int i = L - 1;
-        while (i >= 0 && nStr[i] == '0') { nStr[i] = '9'; i--; }
-        if (i >= 0) nStr[i]--;
-        // strip leading zeros
-        int st = 0;
-        while (nStr[st] == '0' && nStr[st + 1] != 0) st++;
-        if (st > 0) memmove(nStr, nStr + st, strlen(nStr + st) + 1);
-        d++;
-        if (d > 10) break;
-    }
-    // period of a_k
-    int seq[4000];
-    seq[0] = 1;
-    int x = 1, P = 0;
-    for (int i = 1; i < 4000; i++) {
-        x = (int)((1234LL * x + 5678) % 3389);
-        seq[i] = x;
-        if (x == 1) { P = i; break; }
-    }
-    if (P == 0) P = 3389;
-    // m mod P
-    int r = 0;
-    for (const char* p = mStr; *p; p++) r = (int)(((long long)r * 10 + (*p - '0')) % P);
-    Big m = bigFromStr(mStr);
-    Big sum;
-    Big numer = {1};
-    u64 fact = 1;
-    u128 tp = 1;
-    for (int j = 0; j <= d; j++) {
-        if (j > 0) {
-            Big mpj = addSmall(m, (u64)j);
-            numer = mulBig(numer, mpj);
-            fact *= (u64)j;
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    string nStr, mStr;
+    int t;
+    cin >> nStr >> t >> mStr;
+
+    int d = subtractSmall(nStr, mStr); // n - m, <= 5
+
+    const int C = 1234, E = 5678;
+    Mat A = {{{C % MOD, E % MOD}, {0, 1}}};
+    Mat P = matPowDecimal(A, mStr);
+    // a_0 = 1, state vector (1, 1)
+    int am = (P.a[0][0] * 1 + P.a[0][1] * 1) % MOD;
+
+    vector<int> a(d + 1);
+    a[0] = am;
+    for (int r = 1; r <= d; ++r)
+        a[r] = ((long long)C * a[r - 1] + E) % MOD;
+
+    BigInt m(mStr);
+    BigInt comb("1");
+    BigInt ans("0");
+    BigInt tpow("1");
+
+    for (int r = 0; r <= d; ++r) {
+        if (r > 0) {
+            // comb[r] = comb[r-1] * (m + r) / r
+            BigInt mr = m.addSmall(r);
+            comb = comb.mulBig(mr);
+            comb.divSmall(r);
+            tpow = tpow.mulSmall(t);
         }
-        Big C = fact > 1 ? divSmall(numer, fact) : numer;
-        int aj = seq[(r + j) % P];
-        Big term = mulSmall(C, (u128)aj);
-        if (tp > 1) term = mulSmall(term, tp);
-        sum = addBig(sum, term);
-        tp *= (u128)t;
+        BigInt term = comb.mulSmall(a[r]);
+        term = term.mulBig(tpow);
+        ans = ans.add(term);
     }
-    printBig(sum);
+
+    cout << ans.toString() << '\n';
     return 0;
 }

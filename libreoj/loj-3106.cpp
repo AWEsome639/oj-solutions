@@ -1,56 +1,60 @@
-#include <cstdio>
-#include <algorithm>
+#include <bits/stdc++.h>
 using namespace std;
 typedef long long ll;
-static const ll MOD = 998244353;
-static ll fact[1024], invf[1024];
-static ll pw(ll a, ll e) {
+const ll MOD = 998244353;
+
+ll modpow(ll a, ll e) {
     ll r = 1;
-    while (e) { if (e & 1) r = r * a % MOD; a = a * a % MOD; e >>= 1; }
+    while (e) {
+        if (e & 1) r = r * a % MOD;
+        a = a * a % MOD;
+        e >>= 1;
+    }
     return r;
 }
-static ll poly[1024], np[1024];
+
 int main() {
     int n;
-    ll cap[4];
-    if (scanf("%d %lld %lld %lld %lld", &n, &cap[0], &cap[1], &cap[2], &cap[3]) != 5) return 0;
+    int p[4];
+    if (scanf("%d %d %d %d %d", &n, &p[0], &p[1], &p[2], &p[3]) != 5) return 0;
+
+    vector<ll> fact(n + 1), invfact(n + 1);
     fact[0] = 1;
     for (int i = 1; i <= n; i++) fact[i] = fact[i - 1] * i % MOD;
-    invf[n] = pw(fact[n], MOD - 2);
-    for (int i = n; i > 0; i--) invf[i - 1] = invf[i] * i % MOD;
+    invfact[n] = modpow(fact[n], MOD - 2);
+    for (int i = n; i >= 1; i--) invfact[i - 1] = invfact[i] * i % MOD;
+
+    int kmax = min(p[0], min(p[1], min(p[2], p[3])));
     ll ans = 0;
-    int sgn = 1;
-    for (int k = 0; ; k++) {
+
+    for (int k = 0; k <= kmax; k++) {
         int m = n - 4 * k;
         if (m < 0) break;
-        ll bd[4];
-        bool bad = false;
-        for (int i = 0; i < 4; i++) { bd[i] = cap[i] - k; if (bd[i] < 0) bad = true; }
-        if (bad) break;
-        int deg = 0;
-        poly[0] = 1;
-        for (int t = 1; t <= m; t++) poly[t] = 0;
+        int q[4];
+        for (int i = 0; i < 4; i++) q[i] = p[i] - k;
+
+        // f[s] = coefficient of t^s in product of truncated exponentials.
+        vector<ll> f(m + 1, 0);
+        f[0] = 1;
         for (int i = 0; i < 4; i++) {
-            int ci = (int)min<ll>(bd[i], m);
-            for (int t = 0; t <= m; t++) {
-                int lo = t - ci; if (lo < 0) lo = 0;
-                int hi = t < deg ? t : deg;
-                ll s = 0;
-                for (int j = lo; j <= hi; j++) s = (s + poly[j] * invf[t - j]) % MOD;
-                np[t] = s;
+            vector<ll> g(m + 1, 0);
+            for (int s = 0; s <= m; s++) {
+                ll sum = 0;
+                int up = min(q[i], s);
+                for (int y = 0; y <= up; y++) {
+                    sum += f[s - y] * invfact[y] % MOD;
+                }
+                g[s] = sum % MOD;
             }
-            deg = min(m, deg + ci);
-            for (int t = 0; t <= m; t++) poly[t] = np[t];
+            f.swap(g);
         }
-        ll inner = poly[m];
-        int nm = n - 3 * k;
-        ll term = fact[nm] * invf[k] % MOD * inner % MOD;
-        if (sgn > 0) ans += term; else ans -= term;
-        ans %= MOD;
-        sgn = -sgn;
+
+        ll ways = fact[n - 3 * k] * invfact[k] % MOD;
+        ways = ways * f[m] % MOD;
+        if (k & 1) ans = (ans - ways + MOD) % MOD;
+        else ans = (ans + ways) % MOD;
     }
-    ans %= MOD;
-    if (ans < 0) ans += MOD;
+
     printf("%lld\n", ans);
     return 0;
 }
