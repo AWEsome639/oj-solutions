@@ -1,46 +1,36 @@
-#include <cstdio>
-#include <algorithm>
-#include <climits>
+#include <bits/stdc++.h>
 using namespace std;
-
-long long cost[256][256];
-long long dp[257][257];
-int lev[256], pixels[256];
-
-int main() {
-    int d, k;
-    if (scanf("%d %d", &d, &k) != 2) return 0;
-    for (int i = 0; i < d; ++i) scanf("%d %d", &lev[i], &pixels[i]);
-
-    for (int l = 0; l < d; ++l) {
-        long long best = -1;
-        for (int r = l; r < d; ++r) {
-            best = -1;
-            for (int c = 0; c <= 255; ++c) {
-                long long s = 0;
-                for (int t = l; t <= r; ++t) {
-                    long long diff = lev[t] - c;
-                    s += diff * diff * pixels[t];
-                }
-                if (best < 0 || s < best) best = s;
-            }
-            cost[l][r] = best;
-        }
+int main(){
+  int d,K; cin>>d>>K;
+  vector<long long> r(d),p(d);
+  for(int i=0;i<d;i++) cin>>r[i]>>p[i];
+  vector<long long> S(d+1), SR(d+1), SR2(d+1);
+  for(int i=0;i<d;i++){
+    S[i+1]=S[i]+p[i];
+    SR[i+1]=SR[i]+p[i]*r[i];
+    SR2[i+1]=SR2[i]+p[i]*r[i]*r[i];
+  }
+  auto cost=[&](int l,int q)->long long{
+    long long cnt=S[q+1]-S[l], sr=SR[q+1]-SR[l], s2=SR2[q+1]-SR2[l];
+    long long v0=sr/cnt;
+    long long best=LLONG_MAX;
+    for(long long v=v0;v<=v0+1;v++){
+      long long e=s2-2*v*sr+v*v*cnt;
+      best=min(best,e);
     }
-
-    for (int j = 0; j <= k; ++j)
-        for (int i = 0; i <= d; ++i) dp[j][i] = LLONG_MAX / 4;
-    dp[0][0] = 0;
-    for (int j = 1; j <= k; ++j)
-        for (int i = 1; i <= d; ++i)
-            for (int t = 0; t < i; ++t) {
-                if (dp[j - 1][t] >= LLONG_MAX / 4) continue;
-                long long cand = dp[j - 1][t] + cost[t][i - 1];
-                if (cand < dp[j][i]) dp[j][i] = cand;
-            }
-
-    long long ans = LLONG_MAX;
-    for (int j = 1; j <= k && j <= d; ++j) ans = min(ans, dp[j][d]);
-    printf("%lld\n", ans);
-    return 0;
+    return best;
+  };
+  const long long INF=LLONG_MAX;
+  vector<long long> dp(d+1,INF); dp[0]=0;
+  for(int g=1;g<=K;g++){
+    vector<long long> ndp(d+1,INF);
+    for(int i=g;i<=d;i++){
+      for(int j=g-1;j<i;j++){
+        if(dp[j]<INF) ndp[i]=min(ndp[i],dp[j]+cost(j,i-1));
+      }
+    }
+    dp=ndp;
+  }
+  cout<<dp[d]<<"\n";
 }
+// Time: O(K d^2), Memory: O(d)
