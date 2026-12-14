@@ -8,10 +8,15 @@ queue<pair<int,int>> q;
 void trySet(int x, int y) {
     if (x < 1 || x > N || y < 1 || y > M) return;
     if (R[x][y] == 1) return;
-    bool up = (x > 1 && R[x-1][y] == 1);
-    bool left = (y > 1 && R[x][y-1] == 1);
-    bool down = (x < N && R[x+1][y] == 1);
-    bool right = (y < M && R[x][y+1] == 1);
+    if (x == 1 && y == 1) return;          // start/end are never dead cells
+    if (x == N && y == M) return;
+    // out of bounds means no usable cell that way, exactly like a blocked neighbour.
+    // The old code used (x > 1 && R[x-1][y] == 1), treating the four borders as usable,
+    // so border dead cells were never cascaded away (found by brute-force comparison).
+    bool up    = (x == 1) || R[x-1][y] == 1;
+    bool left  = (y == 1) || R[x][y-1] == 1;
+    bool down  = (x == N) || R[x+1][y] == 1;
+    bool right = (y == M) || R[x][y+1] == 1;
     bool cantStart = up && left;
     bool cantEnd = down && right;
     if (cantStart || cantEnd) {
