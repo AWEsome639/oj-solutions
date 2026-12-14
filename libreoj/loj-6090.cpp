@@ -1,18 +1,23 @@
-#include <cstdio>
+#include <bits/stdc++.h>
 using namespace std;
-int n, k, a[205], b[205];
+
 int main() {
-    scanf("%d %d", &n, &k);
-    for (int i = 1; i <= n; i++) scanf("%d", a + i);
-    for (int i = 1; i <= k; i++) scanf("%d", b + i);
-    for (int i = 1; i < n; i++)
-        if (a[i] && a[i + 1] && a[i] >= a[i + 1]) { puts("Yes"); return 0; }
+    int n, k;
+    if (scanf("%d %d", &n, &k) != 2) return 0;
+    vector<int> a(n), b(k);
+    for (int i = 0; i < n; ++i) scanf("%d", &a[i]);
+    for (int i = 0; i < k; ++i) scanf("%d", &b[i]);
+
+    /* with at least two free positions we can always create a descent */
     if (k >= 2) { puts("Yes"); return 0; }
-    int pos = -1;
-    for (int i = 1; i <= n; i++) if (!a[i]) pos = i;
-    int v = b[1];
-    if (pos > 1 && a[pos - 1] >= v) { puts("Yes"); return 0; }
-    if (pos < n && v >= a[pos + 1]) { puts("Yes"); return 0; }
-    puts("No");
+
+    for (int i = 0; i < n; ++i)
+        if (a[i] == 0) a[i] = b[0];
+
+    bool inc = true;
+    for (int i = 0; i + 1 < n; ++i)
+        if (a[i] >= a[i + 1]) { inc = false; break; }
+
+    puts(inc ? "No" : "Yes");
     return 0;
 }

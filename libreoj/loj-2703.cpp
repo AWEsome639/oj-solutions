@@ -1,35 +1,25 @@
-#include <cstdio>
-#include <queue>
-#include <vector>
-#include <algorithm>
+#include <bits/stdc++.h>
 using namespace std;
-
-int main() {
-    int n;
-    if (scanf("%d", &n) != 1) return 0;
+int main(){
+    ios::sync_with_stdio(false); cin.tie(nullptr);
+    int n; cin>>n;
     vector<long long> a(n), b(n);
-    for (int i = 0; i < n; ++i) scanf("%lld", &a[i]);
-    for (int i = 0; i < n; ++i) scanf("%lld", &b[i]);
-
-    priority_queue<pair<long long, int> > chosen;
-    long long stock = 0;
-    for (int d = 0; d < n; ++d) {
-        stock += a[d];
-        if (stock >= b[d]) {
-            stock -= b[d];
-            chosen.push(make_pair(b[d], d));
-        } else if (!chosen.empty() && chosen.top().first > b[d]) {
-            pair<long long, int> worst = chosen.top();
-            chosen.pop();
-            stock += worst.first - b[d];
-            chosen.push(make_pair(b[d], d));
-        }
+    for(int i=0;i<n;i++) cin>>a[i];
+    for(int i=0;i<n;i++) cin>>b[i];
+    priority_queue<pair<long long,int>> pq;
+    long long inv=0;
+    for(int i=0;i<n;i++){
+        inv+=a[i];
+        pq.push({b[i], i});
+        inv-=b[i];
+        while(inv<0){ inv+=pq.top().first; pq.pop(); }
     }
-    vector<int> who;
-    while (!chosen.empty()) { who.push_back(chosen.top().second + 1); chosen.pop(); }
-    sort(who.begin(), who.end());
-    printf("%d\n", (int)who.size());
-    for (size_t i = 0; i < who.size(); ++i) printf("%d%c", who[i], i + 1 == who.size() ? '\n' : ' ');
-    if (who.empty()) printf("\n");
+    vector<int> ans;
+    while(!pq.empty()){ ans.push_back(pq.top().second+1); pq.pop(); }
+    sort(ans.begin(),ans.end());
+    cout<<ans.size()<<"\n";
+    for(int i=0;i<(int)ans.size();i++) cout<<ans[i]<<(i+1==(int)ans.size()?"\n":" ");
+    if(ans.empty()) cout<<"\n";
     return 0;
 }
+// Time: O(n log n), Memory: O(n)

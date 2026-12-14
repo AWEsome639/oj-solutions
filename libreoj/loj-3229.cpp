@@ -1,0 +1,81 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+typedef long long ll;
+const ll INF = (ll)4e18;
+
+int N, M;
+vector<vector<int>> g;
+vector<ll> D;
+
+struct DP {
+    vector<ll> s0, s1, s2;
+    int sz;
+};
+
+DP dfs(int u, int p) {
+    DP cur;
+    cur.s0.assign(2, INF);
+    cur.s1.assign(2, INF);
+    cur.s2.assign(2, INF);
+    cur.s0[0] = 0;
+    cur.s1[1] = D[u];
+    cur.sz = 1;
+    for (int v : g[u]) {
+        if (v == p) continue;
+        DP c = dfs(v, u);
+        int nsz = cur.sz + c.sz;
+        vector<ll> n0(nsz + 1, INF), n1(nsz + 1, INF), n2(nsz + 1, INF);
+        for (int a = 0; a <= cur.sz; a++) {
+            for (int b = 0; b <= c.sz; b++) {
+                ll v0 = cur.s0[a], v1 = cur.s1[a], v2 = cur.s2[a];
+                ll c0 = c.s0[b], c1 = c.s1[b], c2 = c.s2[b];
+                if (v0 < INF) {
+                    ll child = min(c0, c2);
+                    if (child < INF) n0[a + b] = min(n0[a + b], v0 + child);
+                }
+                if (v1 < INF) {
+                    if (c0 < INF) n1[a + b] = min(n1[a + b], v1 + c0);
+                    ll childSel = min(c1, c2);
+                    if (childSel < INF) n2[a + b] = min(n2[a + b], v1 + childSel);
+                }
+                if (v2 < INF) {
+                    ll child2 = min(min(c0, c1), c2);
+                    if (child2 < INF) n2[a + b] = min(n2[a + b], v2 + child2);
+                }
+            }
+        }
+        cur.s0 = n0; cur.s1 = n1; cur.s2 = n2; cur.sz = nsz;
+    }
+    return cur;
+}
+
+int main() {
+    ios::sync_with_stdio(false); cin.tie(nullptr);
+    cin >> N >> M;
+    D.assign(N + 1, 0);
+    g.assign(N + 1, {});
+    for (int i = 1; i <= N; i++) cin >> D[i];
+    for (int i = 0; i < M; i++) {
+        int a, b; cin >> a >> b;
+        g[a].push_back(b); g[b].push_back(a);
+    }
+    DP root = dfs(1, 0);
+    vector<ll> best(N + 1, INF);
+    best[0] = 0;
+    for (int k = 1; k <= root.sz; k++) {
+        best[k] = min(root.s0[k], root.s2[k]);
+    }
+    int Q; cin >> Q;
+    while (Q--) {
+        ll S; cin >> S;
+        int lo = 0, hi = N;
+        while (lo < hi) {
+            int mid = (lo + hi + 1) / 2;
+            if (best[mid] <= S) lo = mid; else hi = mid - 1;
+        }
+        cout << lo << "\n";
+    }
+    return 0;
+}
+// Time: O(N^2 + Q log N), Memory: O(N^2)

@@ -1,11 +1,12 @@
-// loj-2314 「NOIP2017」小凯的疑惑
-// 题意：a,b 互素，各面值硬币无限多，求不能用 a,b 非负组合支付的最大价值。
-// 结论（赛瓦维斯特定理）：最大不可表示数 = a*b - a - b。
-// a,b <= 1e9，用 long long 计算。
-#include <cstdio>
+#include <bits/stdc++.h>
+using namespace std;
+
+/* Chicken McNugget theorem: the largest value not representable as
+   a*x + b*y (a,b coprime) is a*b - a - b. */
+
 int main() {
     long long a, b;
-    scanf("%lld %lld", &a, &b);
+    if (scanf("%lld %lld", &a, &b) != 1 + 1) return 0;
     printf("%lld\n", a * b - a - b);
     return 0;
 }

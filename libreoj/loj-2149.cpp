@@ -1,41 +1,30 @@
-// loj-2149 「SCOI2005」繁忙的都市
-// 题意：n 个点 m 条带权边的连通无向图，选尽量少的边连通所有点（=n-1 条），
-//       并让所选边中最大权值尽量小。输出边数与最大权值。
-// 做法：Kruskal 最小生成树，答案 = n-1 与 MST 中最大边权。
-#include <cstdio>
-#include <algorithm>
+#include <bits/stdc++.h>
 using namespace std;
 
-static int n, m;
-static int fa[305];
+/* Minimum spanning tree (Kruskal).  Output its edge count and its largest
+   edge weight. */
 
-struct Edge {
-    int u, v, c;
-    bool operator<(const Edge &o) const { return c < o.c; }
-} e[100005];
+struct Edge { int u, v, w; };
+static bool cmp(const Edge& a, const Edge& b) { return a.w < b.w; }
 
-int find(int x) {
-    while (fa[x] != x) {
-        fa[x] = fa[fa[x]];
-        x = fa[x];
-    }
-    return x;
-}
+int fa[10005];
+int find_(int x) { while (fa[x] != x) { fa[x] = fa[fa[x]]; x = fa[x]; } return x; }
 
 int main() {
-    scanf("%d %d", &n, &m);
-    for (int i = 0; i < m; i++) scanf("%d %d %d", &e[i].u, &e[i].v, &e[i].c);
-    sort(e, e + m);
-    for (int i = 1; i <= n; i++) fa[i] = i;
-    int cnt = 0, maxc = 0;
-    for (int i = 0; i < m && cnt < n - 1; i++) {
-        int ru = find(e[i].u), rv = find(e[i].v);
-        if (ru != rv) {
-            fa[ru] = rv;
-            cnt++;
-            maxc = e[i].c;
-        }
+    int n, m;
+    if (scanf("%d %d", &n, &m) != 1 + 1) return 0;
+    vector<Edge> es(m);
+    for (int i = 0; i < m; ++i) scanf("%d %d %d", &es[i].u, &es[i].v, &es[i].w);
+    sort(es.begin(), es.end(), cmp);
+    for (int i = 1; i <= n; ++i) fa[i] = i;
+    int used = 0, mx = 0;
+    for (int i = 0; i < m && used < n - 1; ++i) {
+        int a = find_(es[i].u), b = find_(es[i].v);
+        if (a == b) continue;
+        fa[a] = b;
+        ++used;
+        if (es[i].w > mx) mx = es[i].w;
     }
-    printf("%d %d\n", n - 1, maxc);
+    printf("%d %d\n", used, mx);
     return 0;
 }

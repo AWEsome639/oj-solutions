@@ -1,74 +1,85 @@
-#include <cstdio>
-#include <queue>
-#include <vector>
-#include <cstdlib>
+#include <bits/stdc++.h>
 using namespace std;
-
 typedef long long ll;
 
 int main() {
     int n, m;
     if (scanf("%d %d", &n, &m) != 2) return 0;
-    vector<ll> block;
-    ll acc = 0;
-    int sign = 0;
-    for (int i = 0; i < n; ++i) {
-        ll x;
-        scanf("%lld", &x);
-        if (x == 0) continue;
-        int s = x > 0 ? 1 : -1;
-        if (sign == 0) { sign = s; acc = x; }
-        else if (s == sign) acc += x;
-        else { block.push_back(acc); sign = s; acc = x; }
+    vector<ll> a(n);
+    for (int i = 0; i < n; ++i) scanf("%lld", &a[i]);
+
+    if (m == 0) { puts("0"); return 0; }
+
+    /* merge consecutive equal-sign elements; zeros are transparent */
+    vector<ll> blk;
+    {
+        int sign = 0;
+        ll cur = 0;
+        for (int i = 0; i < n; ++i) {
+            if (a[i] == 0) continue;
+            int s = a[i] > 0 ? 1 : -1;
+            if (sign == 0) { sign = s; cur = a[i]; }
+            else if (s == sign) cur += a[i];
+            else { blk.push_back(cur); sign = s; cur = a[i]; }
+        }
+        if (sign != 0) blk.push_back(cur);
     }
-    if (sign != 0) block.push_back(acc);
 
-    size_t head = 0, tail = block.size();
-    while (head < tail && block[head] < 0) ++head;
-    while (tail > head && block[tail - 1] < 0) --tail;
+    /* drop negative blocks at both ends, they are never useful */
+    int L = 0, R = (int)blk.size() - 1;
+    while (L <= R && blk[L] < 0) ++L;
+    while (R >= L && blk[R] < 0) --R;
 
-    vector<ll> v(block.begin() + head, block.begin() + tail);
-    int cnt = (int)v.size();
-    if (m <= 0 || cnt == 0) { printf("0\n"); return 0; }
+    vector<ll> v;
+    v.reserve(max(0, R - L + 1));
+    for (int i = L; i <= R; ++i) v.push_back(blk[i]);
 
-    long long total = 0;
-    int positive = 0;
-    for (int i = 0; i < cnt; ++i) if (v[i] > 0) { total += v[i]; ++positive; }
-    if (positive <= m) { printf("%lld\n", total); return 0; }
+    int t = (int)v.size();
+    if (t == 0) { puts("0"); return 0; }
 
-    int N = cnt;
-    vector<int> pre(N), nex(N);
-    vector<char> live(N, 1);
-    for (int i = 0; i < N; ++i) { pre[i] = i - 1; nex[i] = i + 1; }
+    ll ans = 0;
+    int cnt = 0;
+    for (int i = 0; i < t; ++i)
+        if (v[i] > 0) { ans += v[i]; ++cnt; }
 
-    typedef pair<long long, int> item;
-    priority_queue<item, vector<item>, greater<item> > heap;
-    for (int i = 0; i < N; ++i) heap.push(item(llabs(v[i]), i));
+    if (cnt <= m) { printf("%lld\n", ans); return 0; }
 
-    long long answer = total;
-    int cur = positive;
-    while (cur > m) {
-        item top = heap.top();
-        heap.pop();
-        int x = top.second;
-        if (!live[x] || llabs(v[x]) != top.first) continue;
-        int l = pre[x], r = nex[x];
-        if (l >= 0 && r < N) {
-            answer -= llabs(v[x]);
-            --cur;
-            v[x] = v[l] + v[x] + v[r];
-            live[l] = live[r] = 0;
-            int L = pre[l], R = nex[r];
-            pre[x] = L; if (L >= 0) nex[L] = x;
-            nex[x] = R; if (R < N) pre[R] = x;
-            heap.push(item(llabs(v[x]), x));
+    vector<int> pre(t), nxt(t);
+    vector<char> alive(t, 1);
+    for (int i = 0; i < t; ++i) { pre[i] = i - 1; nxt[i] = (i + 1 < t) ? i + 1 : -1; }
+
+    priority_queue<pair<ll, int>, vector<pair<ll, int>>, greater<pair<ll, int>>> pq;
+    for (int i = 0; i < t; ++i) pq.push(make_pair(llabs(v[i]), i));
+
+    int need = cnt - m;
+    while (need > 0) {
+        pair<ll, int> top = pq.top(); pq.pop();
+        int i = top.second;
+        if (!alive[i]) continue;
+        bool hasL = pre[i] != -1, hasR = nxt[i] != -1;
+        if (!hasL || !hasR) {
+            /* a boundary block can only be a positive one that we drop */
+            if (v[i] < 0) continue;
+            ans -= v[i];
+            alive[i] = 0;
+            if (hasL) nxt[pre[i]] = -1;
+            if (hasR) pre[nxt[i]] = -1;
+            --need;
         } else {
-            live[x] = 0;
-            if (v[x] > 0) { answer -= v[x]; --cur; }
-            if (l >= 0) nex[l] = r;
-            if (r < N) pre[r] = l;
+            /* pay |v[i]|, then merge i with both neighbours */
+            ans -= top.first;
+            int l = pre[i], r = nxt[i];
+            v[i] = v[l] + v[i] + v[r];
+            alive[l] = alive[r] = 0;
+            pre[i] = pre[l];
+            nxt[i] = nxt[r];
+            if (pre[i] != -1) nxt[pre[i]] = i;
+            if (nxt[i] != -1) pre[nxt[i]] = i;
+            pq.push(make_pair(llabs(v[i]), i));
+            --need;
         }
     }
-    printf("%lld\n", answer);
+
+    printf("%lld\n", ans);
     return 0;
 }

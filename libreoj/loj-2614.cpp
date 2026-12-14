@@ -1,38 +1,38 @@
-#include <cstdio>
-#include <cstring>
-
-static int lastdigit[5] = {1, 1, 2, 6, 4};   /* last non-zero digit of r! for r=0..4 */
-static int twoPow[4] = {1, 2, 4, 8};
-
-static void div5(char *s) {
-    int rem = 0, len = (int)strlen(s), w = 0;
-    char out[128];
-    for (int i = 0; i < len; ++i) {
-        int cur = rem * 10 + (s[i] - '0');
-        int q = cur / 5;
-        rem = cur % 5;
-        if (w > 0 || q > 0) out[w++] = (char)('0' + q);
-    }
-    if (w == 0) { out[w++] = '0'; }
-    out[w] = 0;
-    strcpy(s, out);
-}
+#include <bits/stdc++.h>
+using namespace std;
 
 int main() {
-    char n[128];
-    for (int t = 0; t < 5; ++t) {
-        if (scanf("%s", n) != 1) return 0;
+    for (int q = 0; q < 5; ++q) {
+        static char buf[305];
+        if (scanf("%300s", buf) != 1) break;
+        string s = buf;
+        size_t z = s.find_first_not_of('0');
+        s = (z == string::npos) ? string("0") : s.substr(z);
+
+        const int tab[5] = {1, 1, 2, 6, 4};   /* last non-zero digit of 0!..4! */
+        const int p2[4] = {1, 2, 4, 8};       /* 2^k mod 10 */
+
         int ans = 1;
-        while (!(n[0] == '0' && n[1] == 0)) {
-            int len = (int)strlen(n);
-            int tail = (len >= 2) ? (n[len - 2] - '0') * 10 + (n[len - 1] - '0') : (n[0] - '0');
-            int r = tail % 5;
-            int qmod4 = (tail % 20) / 5;
-            ans = ans * lastdigit[r] % 10;
-            ans = ans * twoPow[qmod4] % 10;
-            div5(n);
+        while (s != "0") {
+            /* divide by 5, keep remainder */
+            string q2;
+            q2.reserve(s.size());
+            int rem = 0;
+            for (size_t i = 0; i < s.size(); ++i) {
+                rem = rem * 10 + (s[i] - '0');
+                q2 += (char)('0' + rem / 5);
+                rem %= 5;
+            }
+            int mod4 = 0;
+            for (size_t i = 0; i < q2.size(); ++i) mod4 = (mod4 * 10 + (q2[i] - '0')) % 4;
+
+            ans = ans * tab[rem] % 10;
+            ans = ans * p2[mod4] % 10;
+
+            size_t z2 = q2.find_first_not_of('0');
+            s = (z2 == string::npos) ? string("0") : q2.substr(z2);
         }
-        printf("%d\n", ans);
+        printf("%d\n", ans % 10);
     }
     return 0;
 }

@@ -23,43 +23,23 @@ static const int MAXNODE = MAXN * (BITS + 1);
 
 static int ch[MAXNODE][2];
 static int cnt[MAXNODE];
-static int xr[MAXNODE];    // XOR of (value >> level) over the subtree
-static int lvl[MAXNODE];   // bit level of this node (LSB-first)
 static int tot = 1;   // node 0 is the NULL sentinel
 
 static int newNode() {
     ch[tot][0] = ch[tot][1] = 0;
     cnt[tot] = 0;
-    xr[tot] = 0;
-    lvl[tot] = 0;
     return tot++;
 }
 
 // insert w, LSB-first
 static int ins(int u, int w) {
     if (!u) u = newNode();
-    static int path[MAXNODE];
-    int p = u, plen = 0;
-    path[plen++] = p;
+    int p = u;
     for (int b = 0; b < BITS; ++b) {
         int d = (w >> b) & 1;
-        if (!ch[p][d]) { int nn = newNode(); lvl[nn] = b + 1; ch[p][d] = nn; }
+        if (!ch[p][d]) ch[p][d] = newNode();
         p = ch[p][d];
         cnt[p]++;
-        path[plen++] = p;
-    }
-    // recompute xr bottom-up
-    for (int i = plen - 1; i >= 0; --i) {
-        int q = path[i];
-        int par = (i > 0) ? path[i - 1] : 0;
-        int b = lvl[q] - 1;   // level at which the PARENT decides (for q itself use lvl[q]-1)
-        // xr[q] combines its two children at level lvl[q]
-        int bq = lvl[q];
-        if (bq >= BITS) { xr[q] = 0; continue; }
-        int par1 = ch[q][1] ? (cnt[ch[q][1]] & 1) : 0;
-        int sub = ((ch[q][0] ? xr[ch[q][0]] : 0) ^ (ch[q][1] ? xr[ch[q][1]] : 0));
-        xr[q] = par1 | (sub << 1);
-        (void)b; (void)par;
     }
     return u;
 }
@@ -70,12 +50,6 @@ static int mg(int u, int v) {
     cnt[u] += cnt[v];
     ch[u][0] = mg(ch[u][0], ch[v][0]);
     ch[u][1] = mg(ch[u][1], ch[v][1]);
-    int bq = lvl[u];
-    if (bq < BITS) {
-        int par1 = ch[u][1] ? (cnt[ch[u][1]] & 1) : 0;
-        int sub = ((ch[u][0] ? xr[ch[u][0]] : 0) ^ (ch[u][1] ? xr[ch[u][1]] : 0));
-        xr[u] = par1 | (sub << 1);
-    } else xr[u] = 0;
     return u;
 }
 
@@ -83,15 +57,22 @@ static int mg(int u, int v) {
 static int add1(int u) {
     if (!u) return 0;
     int oldL = ch[u][0], oldR = ch[u][1];
+    // bit0 = 0 -> becomes 1 (moves to the right, no carry)
+    // bit0 = 1 -> becomes 0 and carries into higher bits (goes left, then +1)
     ch[u][1] = oldL;
     ch[u][0] = oldR ? add1(oldR) : 0;
-    int bq = lvl[u];
-    if (bq < BITS) {
-        int par1 = ch[u][1] ? (cnt[ch[u][1]] & 1) : 0;
-        int sub = ((ch[u][0] ? xr[ch[u][0]] : 0) ^ (ch[u][1] ? xr[ch[u][1]] : 0));
-        xr[u] = par1 | (sub << 1);
-    } else xr[u] = 0;
     return u;
+}
+
+// XOR of all values in the trie (LSB-first: level b == bit b)
+static int xorWalk(int u, int b) {
+    if (!u || b >= BITS) return 0;
+    int res = 0;
+    int r = ch[u][1];
+    if (r && (cnt[r] & 1)) res |= (1 << b);
+    res ^= xorWalk(ch[u][0], b + 1);
+    res ^= xorWalk(ch[u][1], b + 1);
+    return res;
 }
 
 int main() {
@@ -124,7 +105,7 @@ int main() {
             if (r) r = add1(r);
             r = ins(r, v[u]);
             root[u] = r;
-            answer += (long long)xr[r];
+            answer += (long long)xorWalk(r, 0);
             if (par[u]) root[par[u]] = mg(root[par[u]], root[u]);
         }
     }

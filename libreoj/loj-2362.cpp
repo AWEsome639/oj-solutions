@@ -1,115 +1,84 @@
-// LOJ-2362 「NOIP2016」蚯蚓
-// 三段单调队列：初始排序后的原蚯蚓、每次切出的第一段、第二段。
-// 维护全局增量 add（所有存活蚯蚓共同增加的长度），队列里存「插入时真实长度 - add」。
-// 每秒取三队队首最大值切开：floor(x*u/v) 与 x-floor(x*u/v)，add += q 后入队。
-// 两段切出的序列各自非增（cut <= 上秒切值 + q，而 add 恰好 +q），故三队归并即降序。
-#include <cstdio>
-#include <vector>
-#include <algorithm>
+#include <bits/stdc++.h>
 using namespace std;
 
-static char ibuf[1 << 20];
-static int ilen = 0, ipos = 0;
-static inline int readInt() {
-    while (true) {
-        if (ipos >= ilen) {
-            ilen = (int)fread(ibuf, 1, sizeof(ibuf), stdin);
-            ipos = 0;
-            if (ilen <= 0) return 0;
-        }
-        if (ibuf[ipos] >= '0' && ibuf[ipos] <= '9') break;
-        ++ipos;
-    }
-    int x = 0;
-    while (true) {
-        if (ipos >= ilen) {
-            ilen = (int)fread(ibuf, 1, sizeof(ibuf), stdin);
-            ipos = 0;
-            if (ilen <= 0) break;
-        }
-        char c = ibuf[ipos];
-        if (c < '0' || c > '9') break;
-        x = x * 10 + (c - '0');
-        ++ipos;
-    }
-    return x;
-}
+/* Earthworms: three monotone queues.
+   q1 = untouched original worms (sorted descending), q2 = floor(p*x) pieces,
+   q3 = the remaining pieces.  Every worm grows by q each second, so store
+   "value - q*time" instead of the real length. */
 
-static char obuf[1 << 22];
-static int olen = 0;
-static inline void flushOut() {
-    if (olen > 0) { fwrite(obuf, 1, olen, stdout); olen = 0; }
-}
-static inline void writeChar(char c) {
-    if (olen >= (int)sizeof(obuf)) flushOut();
-    obuf[olen++] = c;
-}
-static inline void writeLL(long long x) {
-    if (x == 0) { writeChar('0'); return; }
-    char tmp[24];
-    int t = 0;
-    if (x < 0) { writeChar('-'); x = -x; }
-    while (x > 0) { tmp[t++] = (char)('0' + (int)(x % 10)); x /= 10; }
-    while (t > 0) { if (olen >= (int)sizeof(obuf)) flushOut(); obuf[olen++] = tmp[--t]; }
-}
+static const int MAXN = 100005;
+static int A[MAXN];
+
+struct FastOut {
+    static const int SZ = 1 << 22;
+    char buf[SZ];
+    int p;
+    FastOut() : p(0) {}
+    ~FastOut() { flush(); }
+    void flush() { if (p) { fwrite(buf, 1, p, stdout); p = 0; } }
+    inline void putc_(char c) { if (p == SZ) flush(); buf[p++] = c; }
+    void putll(long long x) {
+        if (x < 0) { putc_('-'); x = -x; }
+        char t[24]; int n = 0;
+        do { t[n++] = char('0' + x % 10); x /= 10; } while (x);
+        while (n) putc_(t[--n]);
+    }
+};
+
+static int q1[MAXN];
+static int q2[7100005], q3[7100005];
+static int h1, t1, h2, t2, h3, t3;
 
 int main() {
-    int n = readInt(), m = readInt(), q = readInt();
-    long long u = readInt(), v = readInt();
-    int t = readInt();
-    if (n <= 0 || t <= 0) return 0;
-
-    vector<int> q1(n);
-    for (int i = 0; i < n; ++i) q1[i] = readInt();
-    sort(q1.begin(), q1.end(), greater<int>());
-
-    vector<int> q2((size_t)m), q3((size_t)m);
-    int h1 = 0, t1 = n, h2 = 0, t2 = 0, h3 = 0, t3 = 0;
-    long long add = 0;
-
-    bool firstOut = true;
+    int n, m, q, u, v, t;
+    if (scanf("%d %d %d %d %d %d", &n, &m, &q, &u, &v, &t) != 6) return 0;
+    long long pnum = u, pden = v;
+    for (int i = 0; i < n; ++i) scanf("%d", &A[i]);
+    sort(A, A + n, greater<int>());
+    h1 = t1 = 0;
+    for (int i = 0; i < n; ++i) q1[t1++] = A[i];
+    h2 = t2 = h3 = t3 = 0;
+    FastOut out;
+    /* cut lengths reported, one line */
+    bool first = true;
     for (int sec = 1; sec <= m; ++sec) {
-        long long best = -1;
-        int which = 0;
-        if (h1 < t1) { long long x = (long long)q1[h1] + add; if (x > best) { best = x; which = 1; } }
-        if (h2 < t2) { long long x = (long long)q2[h2] + add; if (x > best) { best = x; which = 2; } }
-        if (h3 < t3) { long long x = (long long)q3[h3] + add; if (x > best) { best = x; which = 3; } }
-        if (which == 1) ++h1; else if (which == 2) ++h2; else ++h3;
-
+        /* pick the maximum real length */
+        long long best = LLONG_MIN;
+        int from = 0;
+        if (h1 < t1) { long long cand = (long long)q1[h1] + (long long)q * (sec - 1); if (cand > best) { best = cand; from = 1; } }
+        if (h2 < t2) { long long cand = (long long)q2[h2] + (long long)q * (sec - 1); if (cand > best) { best = cand; from = 2; } }
+        if (h3 < t3) { long long cand = (long long)q3[h3] + (long long)q * (sec - 1); if (cand > best) { best = cand; from = 3; } }
+        if (from == 1) ++h1; else if (from == 2) ++h2; else ++h3;
         long long x = best;
-        long long c1 = x * u / v;
-        long long c2 = x - c1;
-        add += q;
-        q2[t2++] = (int)(c1 - add);
-        q3[t3++] = (int)(c2 - add);
-
+        long long l1 = x * pnum / pden;      /* floor(p*x) */
+        long long l2 = x - l1;
         if (sec % t == 0) {
-            if (!firstOut) writeChar(' ');
-            firstOut = false;
-            writeLL(x);
+            if (!first) out.putc_(' ');
+            out.putll(x);
+            first = false;
+        }
+        q2[t2++] = (int)(l1 - (long long)q * sec);
+        q3[t3++] = (int)(l2 - (long long)q * sec);
+    }
+    out.putc_('\n');
+    /* final list: merge the three queues, largest first */
+    int i1 = h1, i2 = h2, i3 = h3;
+    long long total = (long long)(t1 - i1) + (t2 - i2) + (t3 - i3);
+    first = true;
+    for (long long cnt = 1; cnt <= total; ++cnt) {
+        long long bv = LLONG_MIN;
+        int f = 0;
+        if (i1 < t1 && (long long)q1[i1] > bv) { bv = q1[i1]; f = 1; }
+        if (i2 < t2 && (long long)q2[i2] > bv) { bv = q2[i2]; f = 2; }
+        if (i3 < t3 && (long long)q3[i3] > bv) { bv = q3[i3]; f = 3; }
+        if (f == 1) ++i1; else if (f == 2) ++i2; else ++i3;
+        if (cnt % t == 0) {
+            if (!first) out.putc_(' ');
+            out.putll(bv + (long long)q * m);
+            first = false;
         }
     }
-    writeChar('\n');
-
-    bool firstOut2 = true;
-    long long rank = 0;
-    long long total = (long long)n + m;
-    while (h1 < t1 || h2 < t2 || h3 < t3) {
-        long long best = -1;
-        int which = 0;
-        if (h1 < t1) { long long x = (long long)q1[h1] + add; if (x > best) { best = x; which = 1; } }
-        if (h2 < t2) { long long x = (long long)q2[h2] + add; if (x > best) { best = x; which = 2; } }
-        if (h3 < t3) { long long x = (long long)q3[h3] + add; if (x > best) { best = x; which = 3; } }
-        if (which == 1) ++h1; else if (which == 2) ++h2; else ++h3;
-        ++rank;
-        if (rank % t == 0) {
-            if (!firstOut2) writeChar(' ');
-            firstOut2 = false;
-            writeLL(best);
-        }
-    }
-    (void)total;
-    writeChar('\n');
-    flushOut();
+    out.putc_('\n');
+    out.flush();
     return 0;
 }

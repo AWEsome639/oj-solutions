@@ -1,43 +1,52 @@
 #include <cstdio>
-typedef unsigned long long u64;
-const u64 MOD = 2148473648ULL;
 
-static void mult(const u64 *a, int da, const u64 *b, int db, u64 *c, int &dc) {
-    dc = da + db;
-    for (int i = 0; i <= dc; ++i) c[i] = 0;
-    for (int i = 0; i <= da; ++i) {
-        if (a[i] == 0) continue;
-        for (int j = 0; j <= db; ++j) {
-            if (b[j] == 0) continue;
-            c[i + j] = (c[i + j] + a[i] * b[j] % MOD) % MOD;
-        }
+typedef long long i64;
+static const i64 MOD = 2148473648LL;
+
+/* Each side length gives a polynomial in the number of creamed faces:
+   s == 1 -> x^2, s == 2 -> 2x, s >= 3 -> (s-2) + 2x.
+   Their product holds the counts for 0..8 creamed faces. */
+static void buildPoly(int s, i64 *poly, int &deg) {
+    if (s == 1) {
+        poly[0] = 0; poly[1] = 0; poly[2] = 1; deg = 2;
+    } else if (s == 2) {
+        poly[0] = 0; poly[1] = 2; poly[2] = 0; deg = 1;
+    } else {
+        poly[0] = s - 2; poly[1] = 2; poly[2] = 0; deg = 1;
     }
 }
 
 int main() {
-    int t;
-    if (scanf("%d", &t) != 1) return 0;
-    while (t--) {
-        u64 dim[4];
-        for (int i = 0; i < 4; ++i) scanf("%llu", &dim[i]);
-        u64 cur[16], nxt[16], a[16], b[16];
+    int T;
+    if (scanf("%d", &T) != 1) return 0;
+    while (T--) {
+        int side[4];
+        for (int k = 0; k < 4; ++k) scanf("%d", &side[k]);
+
+        i64 cur[9] = {0};
         cur[0] = 1;
-        int deg = 0;
+        int curDeg = 0;
+
         for (int k = 0; k < 4; ++k) {
-            int db;
-            if (dim[k] == 1) {
-                a[0] = 0; a[1] = 0; a[2] = 1; db = 2;
-            } else {
-                a[0] = (dim[k] - 2) % MOD; a[1] = 2; db = 1;
+            i64 p[3]; int d;
+            buildPoly(side[k], p, d);
+            i64 nxt[9] = {0};
+            for (int i = 0; i <= curDeg; ++i) {
+                if (!cur[i]) continue;
+                for (int j = 0; j <= d; ++j) {
+                    if (!p[j]) continue;
+                    nxt[i + j] = (nxt[i + j] + cur[i] % MOD * (p[j] % MOD)) % MOD;
+                }
             }
-            mult(cur, deg, a, db, nxt, deg);
-            for (int i = 0; i <= deg; ++i) cur[i] = nxt[i];
+            curDeg += d;
+            for (int i = 0; i < 9; ++i) cur[i] = nxt[i];
         }
-        for (int i = 0; i < 9; ++i) {
-            if (i) printf(" ");
-            printf("%llu", i <= deg ? cur[i] : 0ULL);
+
+        for (int t = 0; t <= 8; ++t) {
+            printf("%lld", (t <= curDeg ? cur[t] : 0));
+            if (t < 8) putchar(' ');
         }
-        printf("\n");
+        putchar('\n');
     }
     return 0;
 }

@@ -1,143 +1,84 @@
-// LOJ #10025 是占位页（submittable=false），正文指向 LOJ #2591「NOIP2009」靶形数独。
-// 本文件按 #2591 的题面实现：9x9 数独，每格分值 = 10 - max(|r-4|,|c-4|)，
-// 求所有合法填法中 sum(分值 * 填入数字) 的最大值；无解输出 -1。
-// 限制（#2591）：2000 ms / 128 MiB。
-//
-// 算法：位掩码维护行/列/宫已用数字（bit 1..9），
-//       DFS 每次选「候选数最少」的空格（MRV）分支；
-//       用「每格取候选集中最大数字」得到的上界做分支限界（只用于剪枝，不影响正确性）。
-//       搜索覆盖全部合法填法，因此答案是精确最大值。
+#include <bits/stdc++.h>
+using namespace std;
 
-#include <cstdio>
-#include <cstring>
+/* Target sudoku: DFS with bitmask candidates and "minimum remaining values"
+   cell selection, plus an optimistic bound for pruning. */
 
-namespace {
-
-const int FULL = 0x3FE;  // 数字 1..9 对应 bit 1..9
-
-int board[9][9];
-int cellScore[9][9];
-int boxOf[9][9];
+int g[9][9];
 int rowMask[9], colMask[9], boxMask[9];
-int emptyR[81], emptyC[81];
-int best;
+int weight[9][9];
+int bestScore = -1;
 
-void initTables() {
-    for (int r = 0; r < 9; ++r) {
-        for (int c = 0; c < 9; ++c) {
-            int dr = (r > 4 ? r - 4 : 4 - r);
-            int dc = (c > 4 ? c - 4 : 4 - c);
-            int d = (dr > dc ? dr : dc);  // 到中心的切比雪夫距离
-            cellScore[r][c] = 10 - d;     // 0->10, 1->9, 2->8, 3->7, 4->6
-            boxOf[r][c] = (r / 3) * 3 + (c / 3);
-        }
-    }
-}
+static inline int boxOf(int r, int c) { return (r / 3) * 3 + c / 3; }
 
-// 返回：是否在 givens 里已经出现冲突
-bool loadBoard() {
-    bool bad = false;
-    for (int r = 0; r < 9; ++r) {
-        for (int c = 0; c < 9; ++c) {
-            int v = 0;
-            if (std::scanf("%d", &v) != 1) v = 0;
-            if (v < 0 || v > 9) { bad = true; v = 0; }
-            board[r][c] = v;
-            if (v == 0) continue;
-            int bit = 1 << v;
-            int b = boxOf[r][c];
-            if ((rowMask[r] & bit) || (colMask[c] & bit) || (boxMask[b] & bit)) bad = true;
-            rowMask[r] |= bit;
-            colMask[c] |= bit;
-            boxMask[b] |= bit;
-        }
-    }
-    return !bad;
-}
+struct Cell { int r, c; };
+vector<Cell> empties;
 
-void dfs(int sum, int n) {
-    if (n == 0) {
-        if (sum > best) best = sum;
+void dfs(int idx, int score, int remainMax) {
+    if (idx == (int)empties.size()) {
+        if (score > bestScore) bestScore = score;
         return;
     }
-
-    // 一趟扫描同时：算上界、判死路、选 MRV 格子
-    int ub = sum;
-    int pick = -1, pickCnt = 10, pickMask = 0;
-    for (int i = 0; i < n; ++i) {
-        const int r = emptyR[i], c = emptyC[i];
-        int used = rowMask[r] | colMask[c] | boxMask[boxOf[r][c]];
-        int cand = FULL & ~used;
-        if (cand == 0) return;  // 该格无数可填，死路
-        int cnt = __builtin_popcount((unsigned)cand);
-        // cand 只含 bit 1..9，clz 得到最高位即该格能取的最大数字
-        int maxDigit = 31 - __builtin_clz((unsigned)cand);
-        ub += maxDigit * cellScore[r][c];
-        if (cnt < pickCnt) {
-            pickCnt = cnt;
-            pick = i;
-            pickMask = cand;
+    if (score + remainMax <= bestScore) return;
+    /* choose the empty cell with the fewest candidates */
+    int pick = -1, bestCnt = 10, bestMask = 0;
+    for (int i = idx; i < (int)empties.size(); ++i) {
+        int r = empties[i].r, c = empties[i].c;
+        int used = rowMask[r] | colMask[c] | boxMask[boxOf(r, c)];
+        int avail = (~used) & 0x1FF;
+        int cnt = __builtin_popcount((unsigned)avail);
+        if (cnt < bestCnt) {
+            bestCnt = cnt; pick = i; bestMask = avail;
+            if (cnt <= 1) break;
         }
     }
-    if (ub <= best) return;  // 上界不超过当前最优，剪掉
-
-    const int r = emptyR[pick], c = emptyC[pick];
-    const int b = boxOf[r][c];
-    const int sc = cellScore[r][c];
-
-    // 把选中的格子换到末尾（顺序无关），递归时只看前 n-1 个
-    emptyR[pick] = emptyR[n - 1];
-    emptyC[pick] = emptyC[n - 1];
-
-    int cand = pickMask;
-    while (cand) {
-        int bit = cand & (-cand);
-        cand ^= bit;
-        int d = __builtin_ctz((unsigned)bit);
-
-        board[r][c] = d;
-        rowMask[r] |= bit;
-        colMask[c] |= bit;
-        boxMask[b] |= bit;
-        dfs(sum + d * sc, n - 1);
-        rowMask[r] &= ~bit;
-        colMask[c] &= ~bit;
-        boxMask[b] &= ~bit;
-        board[r][c] = 0;
+    if (pick == -1) return;
+    if (bestCnt == 0) return;
+    swap(empties[idx], empties[pick]);
+    int r = empties[idx].r, c = empties[idx].c, w = weight[r][c];
+    int b = boxOf(r, c);
+    /* try the most profitable digits first */
+    int order[9], on = 0;
+    for (int d = 9; d >= 1; --d) if (bestMask >> (d - 1) & 1) order[on++] = d;
+    for (int t = 0; t < on; ++t) {
+        int d = order[t];
+        rowMask[r] |= 1 << (d - 1);
+        colMask[c] |= 1 << (d - 1);
+        boxMask[b] |= 1 << (d - 1);
+        dfs(idx + 1, score + d * w, remainMax - (9 - d) * w);
+        rowMask[r] &= ~(1 << (d - 1));
+        colMask[c] &= ~(1 << (d - 1));
+        boxMask[b] &= ~(1 << (d - 1));
     }
-
-    emptyR[pick] = r;
-    emptyC[pick] = c;
+    swap(empties[idx], empties[pick]);
 }
 
-}  // namespace
-
 int main() {
-    initTables();
-    std::memset(rowMask, 0, sizeof(rowMask));
-    std::memset(colMask, 0, sizeof(colMask));
-    std::memset(boxMask, 0, sizeof(boxMask));
-
-    if (!loadBoard()) {
-        std::printf("-1\n");
-        return 0;
-    }
-
-    int n = 0, sum = 0;
-    for (int r = 0; r < 9; ++r) {
+    int base = 0;
+    memset(rowMask, 0, sizeof(rowMask));
+    memset(colMask, 0, sizeof(colMask));
+    memset(boxMask, 0, sizeof(boxMask));
+    bool bad = false;
+    for (int r = 0; r < 9; ++r)
         for (int c = 0; c < 9; ++c) {
-            if (board[r][c] == 0) {
-                emptyR[n] = r;
-                emptyC[n] = c;
-                ++n;
+            scanf("%d", &g[r][c]);
+            int d1 = min(r, 8 - r), d2 = min(c, 8 - c);
+            weight[r][c] = 6 + min(d1, d2);
+            if (g[r][c]) {
+                int d = g[r][c], b = boxOf(r, c);
+                int bit = 1 << (d - 1);
+                if ((rowMask[r] | colMask[c] | boxMask[b]) & bit) bad = true;
+                rowMask[r] |= bit; colMask[c] |= bit; boxMask[b] |= bit;
+                base += d * weight[r][c];
             } else {
-                sum += board[r][c] * cellScore[r][c];
+                empties.push_back((Cell){r, c});
             }
         }
-    }
-
-    best = -1;
-    dfs(sum, n);
-    std::printf("%d\n", best);
+    if (bad) { printf("-1\n"); return 0; }
+    int remainMax = 0;
+    for (size_t i = 0; i < empties.size(); ++i)
+        remainMax += 9 * weight[empties[i].r][empties[i].c];
+    dfs(0, base, remainMax);
+    printf("%d\n", bestScore);
     return 0;
 }

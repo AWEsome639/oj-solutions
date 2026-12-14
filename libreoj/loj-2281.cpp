@@ -1,29 +1,36 @@
-#include <cstdio>
-#include <cstring>
-#include <deque>
+#include <bits/stdc++.h>
 using namespace std;
 
+static char A[1000005], B[1000005];
+static int bit[1000005];
 int n;
-char src[1000006], dst[1000006];
-int bit[1000006];
 
-static inline void poke(int i) { for (; i <= n; i += i & (-i)) ++bit[i]; }
-static inline int ask(int i) { int s = 0; for (; i > 0; i -= i & (-i)) s += bit[i]; return s; }
+void add(int x) {
+    for (; x <= n; x += x & -x) ++bit[x];
+}
+int qry(int x) {
+    int s = 0;
+    for (; x > 0; x -= x & -x) s += bit[x];
+    return s;
+}
 
 int main() {
     if (scanf("%d", &n) != 1) return 0;
-    scanf("%s", src);
-    scanf("%s", dst);
-    deque<int> pos[26];
-    for (int i = 0; i < n; ++i) pos[src[i] - 'A'].push_back(i + 1);
-    long long swaps = 0;
+    scanf("%s", A);
+    scanf("%s", B);
+
+    vector<vector<int>> pos(26);
+    for (int i = 0; i < n; ++i) pos[B[i] - 'A'].push_back(i);
+
+    vector<int> ptr(26, 0);
+    long long inv = 0;
     for (int i = 0; i < n; ++i) {
-        int c = dst[i] - 'A';
-        int p = pos[c].front();
-        pos[c].pop_front();
-        swaps += i - ask(p);
-        poke(p);
+        int c = A[i] - 'A';
+        int g = pos[c][ptr[c]++] + 1;   /* 1-indexed target position */
+        inv += (long long)i - qry(g);   /* previous elements that are greater */
+        add(g);
     }
-    printf("%lld\n", swaps);
+
+    printf("%lld\n", inv);
     return 0;
 }

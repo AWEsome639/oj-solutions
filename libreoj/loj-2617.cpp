@@ -1,21 +1,18 @@
-#include <cstdio>
-#include <vector>
-#include <cstring>
+#include <bits/stdc++.h>
 using namespace std;
 
 int n, m;
-vector<int> g[1005];
-int col[1005];
-int seatOf[1005];
-bool seen[1005];
+vector<int> adj[1005];
+int color[1005], matchTo[1005];
+bool vis[1005];
 
-bool augment(int u) {
-    for (size_t t = 0; t < g[u].size(); ++t) {
-        int v = g[u][t];
-        if (seen[v]) continue;
-        seen[v] = true;
-        if (seatOf[v] == -1 || augment(seatOf[v])) {
-            seatOf[v] = u;
+bool dfs(int u) {
+    for (size_t i = 0; i < adj[u].size(); ++i) {
+        int v = adj[u][i];
+        if (vis[v]) continue;
+        vis[v] = true;
+        if (matchTo[v] == -1 || dfs(matchTo[v])) {
+            matchTo[v] = u;
             return true;
         }
     }
@@ -27,30 +24,36 @@ int main() {
     for (int i = 0; i < m; ++i) {
         int u, v;
         scanf("%d %d", &u, &v);
-        g[u].push_back(v);
-        g[v].push_back(u);
+        if (u == v) continue;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
     }
-    memset(col, -1, sizeof(col));
-    for (int s = 0; s < n; ++s) {
-        if (col[s] != -1) continue;
-        int q[1005], head = 0, tail = 0;
-        col[s] = 0;
-        q[tail++] = s;
-        while (head < tail) {
-            int u = q[head++];
-            for (size_t t = 0; t < g[u].size(); ++t) {
-                int v = g[u][t];
-                if (col[v] == -1) { col[v] = col[u] ^ 1; q[tail++] = v; }
+
+    /* 2-color the bipartite graph */
+    for (int i = 0; i < n; ++i) color[i] = -1;
+    for (int i = 0; i < n; ++i) {
+        if (color[i] != -1) continue;
+        color[i] = 0;
+        queue<int> q;
+        q.push(i);
+        while (!q.empty()) {
+            int u = q.front(); q.pop();
+            for (size_t k = 0; k < adj[u].size(); ++k) {
+                int v = adj[u][k];
+                if (color[v] == -1) { color[v] = color[u] ^ 1; q.push(v); }
             }
         }
     }
-    for (int v = 0; v < n; ++v) seatOf[v] = -1;
-    int paired = 0;
+
+    for (int i = 0; i < n; ++i) matchTo[i] = -1;
+    int matching = 0;
     for (int u = 0; u < n; ++u) {
-        if (col[u] != 0) continue;
-        memset(seen, 0, sizeof(seen));
-        if (augment(u)) ++paired;
+        if (color[u] != 0) continue;
+        memset(vis, 0, sizeof(vis));
+        if (dfs(u)) ++matching;
     }
-    printf("%d\n", n - paired);
+
+    /* maximum independent set = n - maximum matching */
+    printf("%d\n", n - matching);
     return 0;
 }

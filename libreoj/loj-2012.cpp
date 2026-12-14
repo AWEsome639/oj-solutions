@@ -1,55 +1,92 @@
-#include <cstdio>
-#include <cstring>
-#include <vector>
-#include <algorithm>
-#include <string>
+#include <bits/stdc++.h>
 using namespace std;
-static const int MAXN = 510005;
-static int nxt[MAXN][26], term[MAXN], tot;
-static vector<int> kids[100005];
-static int wp[100005], sub[100005], pos[100005];
+
+/* Trie over the reversed words.
+   Minimal penalty = sum over words of (index - index of closest word-end
+   ancestor), where words are numbered by a DFS of the trie and each node
+   visits its children in increasing order of the number of word-ends in
+   their subtree. */
+
+struct Node {
+    vector<pair<char, int> > ch;
+    bool isWord;
+    int sub;
+    Node() : isWord(false), sub(0) {}
+};
+
+static vector<Node> tr;
+static char buf[200005];
+
 int main() {
-    int n; if (scanf("%d", &n) != 1) return 1;
-    tot = 0; memset(nxt[0], 0, sizeof nxt[0]); term[0] = 0;
-    static char buf[MAXN];
-    for (int i = 1; i <= n; i++) {
-        scanf("%s", buf);
-        int len = strlen(buf), p = 0;
-        for (int j = len - 1; j >= 0; j--) {
-            int c = buf[j] - 'a';
-            if (!nxt[p][c]) { ++tot; memset(nxt[tot], 0, sizeof nxt[tot]); term[tot] = 0; nxt[p][c] = tot; }
-            p = nxt[p][c];
+    int n;
+    if (scanf("%d", &n) != 1) return 0;
+    tr.reserve(600000);
+    tr.push_back(Node());
+    for (int i = 0; i < n; ++i) {
+        if (scanf("%s", buf) != 1) return 0;
+        int len = (int)strlen(buf);
+        int cur = 0;
+        for (int j = len - 1; j >= 0; --j) {
+            char c = buf[j];
+            int nx = -1;
+            for (size_t t = 0; t < tr[cur].ch.size(); ++t)
+                if (tr[cur].ch[t].first == c) { nx = tr[cur].ch[t].second; break; }
+            if (nx == -1) {
+                nx = (int)tr.size();
+                tr.push_back(Node());
+                tr[cur].ch.push_back(make_pair(c, nx));
+            }
+            cur = nx;
         }
-        term[p] = i;
+        tr[cur].isWord = true;
     }
-    for (int i = 0; i <= n; i++) kids[i].clear();
-    // DFS over trie carrying nearest terminal ancestor
-    vector<int> st, la; st.push_back(0); la.push_back(0);
-    while (!st.empty()) {
-        int u = st.back(), a = la.back(); st.pop_back(); la.pop_back();
-        int ca = a;
-        if (u != 0 && term[u]) { wp[term[u]] = a; kids[a].push_back(term[u]); ca = term[u]; }
-        for (int c = 0; c < 26; c++) if (nxt[u][c]) { st.push_back(nxt[u][c]); la.push_back(ca); }
+
+    int N = (int)tr.size();
+    vector<int> par(N, -1);
+    vector<int> bfs;
+    bfs.reserve(N);
+    bfs.push_back(0);
+    for (size_t i = 0; i < bfs.size(); ++i) {
+        int u = bfs[i];
+        for (size_t t = 0; t < tr[u].ch.size(); ++t) {
+            int v = tr[u].ch[t].second;
+            par[v] = u;
+            bfs.push_back(v);
+        }
     }
-    // subtree sizes via reverse BFS order
-    vector<int> order, q; q.push_back(0);
-    for (size_t h = 0; h < q.size(); h++) {
-        int u = q[h]; order.push_back(u);
-        for (size_t k = 0; k < kids[u].size(); k++) q.push_back(kids[u][k]);
+    for (int v = 0; v < N; ++v) if (tr[v].isWord) tr[v].sub = 1;
+    for (int i = N - 1; i >= 1; --i) {
+        int u = bfs[i];
+        tr[par[u]].sub += tr[u].sub;
     }
-    for (int i = (int)order.size() - 1; i >= 0; i--) {
-        int u = order[i]; sub[u] = 1;
-        for (size_t k = 0; k < kids[u].size(); k++) sub[u] += sub[kids[u][k]];
-    }
-    // preorder DFS, children sorted by subtree size ascending
-    long long ans = 0; int rank = 0;
-    vector<int> st2; st2.push_back(0); pos[0] = 0;
-    while (!st2.empty()) {
-        int u = st2.back(); st2.pop_back();
-        if (u != 0) { pos[u] = ++rank; ans += (long long)pos[u] - pos[wp[u]]; }
-        vector<int> ch = kids[u];
-        sort(ch.begin(), ch.end(), [](int a, int b) { return sub[a] < sub[b]; });
-        for (int k = (int)ch.size() - 1; k >= 0; k--) st2.push_back(ch[k]);
+
+    for (int u = 0; u < N; ++u)
+        sort(tr[u].ch.begin(), tr[u].ch.end(),
+             [](const pair<char, int>& a, const pair<char, int>& b) {
+                 return tr[a.second].sub < tr[b.second].sub;
+             });
+
+    long long ans = 0;
+    int timer = 0;
+    vector<int> posStack;
+    struct Ev { int u; bool out; };
+    vector<Ev> stk;
+    stk.push_back((Ev){0, false});
+    while (!stk.empty()) {
+        Ev e = stk.back(); stk.pop_back();
+        int u = e.u;
+        if (e.out) {
+            if (tr[u].isWord) posStack.pop_back();
+            continue;
+        }
+        if (u != 0 && tr[u].isWord) {
+            ++timer;
+            ans += (long long)timer - (posStack.empty() ? 0LL : (long long)posStack.back());
+            posStack.push_back(timer);
+        }
+        stk.push_back((Ev){u, true});
+        for (int t = (int)tr[u].ch.size() - 1; t >= 0; --t)
+            stk.push_back((Ev){tr[u].ch[t].second, false});
     }
     printf("%lld\n", ans);
     return 0;
