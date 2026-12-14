@@ -48,8 +48,10 @@ int main(){
         P h3=mul(h2,h);
         U+=h3.a; V+=h3.b;
     }
-    __int128 num=2*U-V;
-    __int128 den=12*N;
+    // Sum over all characters of F[x]^3 = 3^m * (6*T + n), where T is the
+    // wanted number of i<j<k triples (the n degenerate i=j=k triples must go).
+    __int128 num=2*U-V-2*(__int128)n*(__int128)N;
+    __int128 den=12*(__int128)N;
     ll ans=(ll)(num/den);
     printf("%lld\n",ans);
     return 0;
