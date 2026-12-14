@@ -1,66 +1,110 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct DSU {
-    vector<int> p;
-    DSU(int n): p(n + 1) { for (int i = 0; i <= n; i++) p[i] = i; }
-    int find(int x) { return p[x] == x ? x : p[x] = find(p[x]); }
-    bool unite(int a, int b) {
-        a = find(a); b = find(b);
-        if (a == b) return false;
-        p[a] = b; return true;
+int n, m;
+vector<int> A, B, EU, EV;
+vector<int> dsuPar, dsuSz, markCnt;
+vector<pair<int, int> > hist;
+vector<vector<int> > seg;
+vector<vector<int> > byA, byB;
+int baseS;
+bool okGlobal;
+
+int findRoot(int x) {
+    while (dsuPar[x] != x) x = dsuPar[x];
+    return x;
+}
+void unite(int a, int b) {
+    a = findRoot(a); b = findRoot(b);
+    if (a == b) return;
+    if (dsuSz[a] < dsuSz[b]) swap(a, b);
+    dsuPar[b] = a; dsuSz[a] += dsuSz[b];
+    hist.push_back(make_pair(b, a));
+}
+void rollback(size_t snap) {
+    while (hist.size() > snap) {
+        pair<int, int> c = hist.back(); hist.pop_back();
+        dsuPar[c.first] = c.first;
+        dsuSz[c.second] -= dsuSz[c.first];
     }
-};
+}
+
+bool solveNode(int idx, int S) {
+    size_t snap = hist.size();
+    for (size_t i = 0; i < seg[idx].size(); i++) {
+        int e = seg[idx][i];
+        unite(EU[e], EV[e]);
+    }
+    bool res = true;
+    if (idx >= S) {
+        int color = idx - S + 1;
+        if (color <= n) {
+            for (size_t i = 0; i < byA[color].size(); i++) {
+                int v = byA[color][i];
+                markCnt[findRoot(v)]++;
+            }
+            for (size_t i = 0; i < byB[color].size(); i++) {
+                int v = byB[color][i];
+                if (markCnt[findRoot(v)] == 0) { res = false; break; }
+            }
+            for (size_t i = 0; i < byA[color].size(); i++) {
+                int v = byA[color][i];
+                markCnt[findRoot(v)]--;
+            }
+        }
+    } else {
+        if (!solveNode(idx << 1, S)) res = false;
+        if (res && !solveNode(idx << 1 | 1, S)) res = false;
+    }
+    rollback(snap);
+    return res;
+}
 
 int main() {
     int T;
-    scanf("%d", &T);
+    if (scanf("%d", &T) != 1) return 0;
+    string out;
     while (T--) {
-        int n, m;
         scanf("%d%d", &n, &m);
-        vector<int> a(n + 1), b(n + 1);
-        for (int i = 1; i <= n; i++) scanf("%d", &a[i]);
-        for (int i = 1; i <= n; i++) scanf("%d", &b[i]);
-        vector<vector<int>> adj(n + 1);
+        A.resize(n + 1); B.resize(n + 1);
+        for (int i = 1; i <= n; i++) scanf("%d", &A[i]);
+        for (int i = 1; i <= n; i++) scanf("%d", &B[i]);
+        EU.resize(m); EV.resize(m);
+        bool possible = true;
         for (int i = 0; i < m; i++) {
-            int u, v; scanf("%d%d", &u, &v);
-            adj[u].push_back(v);
-            adj[v].push_back(u);
+            scanf("%d%d", &EU[i], &EV[i]);
         }
-        bool ok = true;
-        for (int i = 1; i <= n; i++) if (b[i] > a[i]) ok = false;
-
-        vector<vector<int>> byB(n + 1);
-        for (int i = 1; i <= n; i++) byB[b[i]].push_back(i);
-
-        DSU dsu(n);
-        vector<set<int>> src(n + 1);
-        vector<char> active(n + 1, 0);
-
-        for (int c = 1; c <= n && ok; c++) {
-            for (int v : byB[c]) {
-                active[v] = 1;
-                src[v].insert(a[v]);
-            }
-            for (int v : byB[c]) {
-                for (int u : adj[v]) {
-                    if (active[u]) {
-                        int rv = dsu.find(v), ru = dsu.find(u);
-                        if (rv != ru) {
-                            if (src[rv].size() > src[ru].size()) swap(rv, ru);
-                            for (int x : src[rv]) src[ru].insert(x);
-                            dsu.p[rv] = ru;
-                        }
-                    }
-                }
-            }
-            for (int v : byB[c]) {
-                int r = dsu.find(v);
-                if (!src[r].count(c)) { ok = false; break; }
+        for (int i = 1; i <= n; i++) if (A[i] < B[i]) possible = false;
+        if (!possible) { out += "0\n"; continue; }
+        baseS = 1;
+        while (baseS < n) baseS <<= 1;
+        seg.assign(2 * baseS, vector<int>());
+        for (int i = 0; i < m; i++) {
+            int u = EU[i], v = EV[i];
+            int L = max(B[u], B[v]);
+            int R = min(A[u], A[v]);
+            if (L > R) continue;
+            if (L < 1) L = 1;
+            if (R > n) R = n;
+            int l = L - 1 + baseS, r = R - 1 + baseS;
+            while (l <= r) {
+                if (l & 1) seg[l++].push_back(i);
+                if (!(r & 1)) seg[r--].push_back(i);
+                l >>= 1; r >>= 1;
             }
         }
-        printf(ok ? "1\n" : "0\n");
+        byA.assign(n + 1, vector<int>());
+        byB.assign(n + 1, vector<int>());
+        for (int i = 1; i <= n; i++) {
+            if (A[i] >= 1 && A[i] <= n) byA[A[i]].push_back(i);
+            if (B[i] >= 1 && B[i] <= n) byB[B[i]].push_back(i);
+        }
+        dsuPar.resize(n + 1); dsuSz.assign(n + 1, 1); markCnt.assign(n + 1, 0);
+        for (int i = 0; i <= n; i++) dsuPar[i] = i;
+        hist.clear(); hist.reserve(2 * m);
+        bool ok = solveNode(1, baseS);
+        out += ok ? "1\n" : "0\n";
     }
+    fwrite(out.data(), 1, out.size(), stdout);
     return 0;
 }
-// Time: O((n+m) log n), Memory: O(n+m)

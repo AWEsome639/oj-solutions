@@ -1,297 +1,236 @@
 #include <bits/stdc++.h>
-// LOJ 2094 / UOJ 197  [ZJOI2016] Resistor Network
-//
-// Count unordered pairs (u, v), u != v, such that the subgraph induced by
-// S(u, v) (the union of all simple u-v paths) is a two-terminal
-// series-parallel network with terminals u and v.
-//
-// Approach (brute force over pairs, validated against an independent
-// definition-based checker on 600 random small graphs):
-//  1. Decompose the graph into vertex-biconnected components (blocks) and
-//     build the block-cut tree. For a pair (u, v), the vertex set S is
-//     exactly the union of the blocks on the block-cut-tree path between u
-//     and v.
-//  2. Along that path, every traversed block must be a TTSP network between
-//     its two entry/exit terminals (u, v, or an articulation point).
-//  3. A two-terminal graph is TTSP iff it can be reduced to a single edge
-//     by repeatedly:
-//       - parallel reduction: merge parallel edges between the same pair;
-//       - series reduction: suppress a non-terminal degree-2 vertex v with
-//         neighbours x, y, replacing xv, vy by xy.
-//     Success iff the remaining graph is exactly the single edge s-t.
-//
-// NOTE ON COMPLEXITY: the bound in the statement is n, m <= 1e5. This
-// implementation enumerates all pairs and runs a block-cut-tree BFS plus a
-// per-block reduction for each pair, so it is an O(n^2 (n + m)) brute force
-// that only handles small instances; it does not reach the linear SPQ/SPQR
-// tree + block-cut-tree DP required for the full-size subtasks.
 using namespace std;
-
-static int n, m;
-static vector<int> eu, ev;
-static vector<vector<int>> g;
-
-/* ---------------- vertex-biconnected components (Tarjan) ---------------- */
-
-struct Tarjan {
-    vector<int> dfn, low, stk;
-    int timer = 0;
-    vector<vector<int>> comps, compEdges;
-
-    explicit Tarjan(int n_) : dfn(n_, 0), low(n_, 0) {}
-
-    void dfs(int u, int pe) {
-        dfn[u] = low[u] = ++timer;
-        for (int id : g[u]) {
-            if (id == pe) continue;
-            int v = eu[id] ^ ev[id] ^ u;
-            if (!dfn[v]) {
-                stk.push_back(id);
-                dfs(v, id);
-                low[u] = min(low[u], low[v]);
-                if (low[v] >= dfn[u]) {
-                    vector<int> ver, eds;
-                    for (;;) {
-                        int e = stk.back(); stk.pop_back();
-                        eds.push_back(e);
-                        ver.push_back(eu[e]); ver.push_back(ev[e]);
-                        if (e == id) break;
-                    }
-                    sort(ver.begin(), ver.end());
-                    ver.erase(unique(ver.begin(), ver.end()), ver.end());
-                    comps.push_back(ver);
-                    compEdges.push_back(eds);
+typedef long long ll;
+// ZJOI2016 resistor network.
+// Pairs (u,v) whose S(u,v) is a two-terminal series-parallel graph.
+// Decompose into vertex-biconnected components (blocks); block-cut structure is
+// a tree. Within a block, series/parallel reductions (suppressing degree-2
+// non-articulation vertices and merging parallel edges) build a reduction tree.
+// A bottom-up DP over blocks weights each vertex by f[u] = number of vertices
+// in its already-processed subtree that are series-parallel-reachable from u;
+// pairs are counted during reduction-tree traversal.
+// Old code brute-forced all pairs and re-ran reduction for every pair:
+// O(n^2 (n+m)) -> TLE on large tests. This is the linear-ish block DP.
+// Tarjan and reduction-tree DFS are implemented iteratively (old AC-style
+// recursive code overflows the stack on a 1e5-vertex chain on macOS).
+struct Solver {
+    int n,m;
+    vector<vector<int>> g;
+    vector<vector<pair<int,int>>> adj;
+    vector<int> eu,ev;
+    vector<ll> f;
+    // reduction structures (reset per block)
+    vector<int> px,py,typ,head,tail,to,nxt;
+    vector<map<int,int>> mp;
+    int cnt,tot;
+    // tarjan
+    vector<int> dfn,low,par,parEdge,it,estack,vstk;
+    int timer;
+    vector<char> can;
+    vector<int> vis;
+    vector<int> buc;
+    int rt=0,tim=0;
+    ll res;
+    vector<int> qv;
+    vector<int> mark; int markTok;
+    explicit Solver(int n_):n(n_){
+        g.assign(n+1,{}); adj.assign(n+1,{});
+        f.assign(n+1,1);
+        int MAXN=400000+20;
+        px.assign(MAXN,0); py.assign(MAXN,0); typ.assign(MAXN,0);
+        head.assign(MAXN,0); tail.assign(MAXN,0);
+        to.assign(MAXN*2,0); nxt.assign(MAXN*2,0);
+        mp.resize(n+1);
+        dfn.assign(n+1,0); low.assign(n+1,0); par.assign(n+1,0); parEdge.assign(n+1,-1);
+        it.assign(n+1,0); estack.reserve(200000); vstk.reserve(200000);
+        can.assign(n+1,0); vis.assign(n+1,0);
+        buc.reserve(200000);
+        mark.assign(n+1,0); markTok=0;
+        timer=0; res=0; tim=0;
+    }
+    void addEdge(int u,int v,int id){
+        eu[id]=u; ev[id]=v;
+        g[u].push_back(v); g[v].push_back(u);
+        adj[u].push_back({v,id}); adj[v].push_back({u,id});
+    }
+    inline void ins(int i,int j,int k){
+        if(typ[i]==typ[k]){ head[k]=head[i]; tail[k]=tail[i]; }
+        else { to[++tot]=i; nxt[tot]=0; head[k]=tail[k]=tot; }
+        if(typ[j]==typ[k]){ nxt[tail[k]]=head[j]; tail[k]=tail[j]; }
+        else { to[++tot]=j; nxt[tot]=0; nxt[tail[k]]=tot; tail[k]=tot; }
+    }
+    inline void cut(int i){
+        int x=px[i],y=py[i];
+        mp[x].erase(y); mp[y].erase(x);
+    }
+    void para(int i,int j){
+        int k=++cnt;
+        typ[k]=1; px[k]=px[i]; py[k]=py[i];
+        head[k]=tail[k]=0;
+        ins(i,j,k);
+        cut(i);
+        int x=px[k],y=py[k];
+        auto itx=mp[x].find(y);
+        if(itx!=mp[x].end()) para(k,itx->second);
+        else { mp[x][y]=k; mp[y][x]=k; }
+        if(mp[x].size()<=2) qv.push_back(x);
+        if(mp[y].size()<=2) qv.push_back(y);
+    }
+    void series(int i,int j){
+        int t=(px[i]==px[j]||px[i]==py[j])?px[i]:py[i];
+        int k=++cnt;
+        typ[k]=2;
+        px[k]=px[i]^py[i]^t;
+        py[k]=px[j]^py[j]^t;
+        head[k]=tail[k]=0;
+        ins(i,j,k);
+        cut(i); cut(j);
+        int x=px[k],y=py[k];
+        auto itx=mp[x].find(y);
+        if(itx!=mp[x].end()) para(k,itx->second);
+        else { mp[x][y]=k; mp[y][x]=k; }
+    }
+    void processBlock(vector<int> &o){
+        rt=o[0];
+        if(o.size()<=2){
+            int v=o[1];
+            res += f[rt]*f[v];
+            f[rt] += f[v];
+            return;
+        }
+        ++tim;
+        for(int u:o){ mp[u].clear(); vis[u]=tim; can[u]=0; }
+        cnt=0; tot=0;
+        // build multigraph of the block from original adjacency
+        for(int u:o){
+            if(u==rt) continue;
+            for(int v:g[u]){
+                if(vis[v]==tim && (u<v || v==rt)){
+                    int k=++cnt;
+                    typ[k]=0; px[k]=u; py[k]=v; head[k]=tail[k]=0;
+                    auto itx=mp[u].find(v);
+                    if(itx!=mp[u].end()) para(k,itx->second);
+                    else { mp[u][v]=k; mp[v][u]=k; }
                 }
-            } else if (dfn[v] < dfn[u]) {
-                stk.push_back(id);
-                low[u] = min(low[u], dfn[v]);
             }
         }
+        qv.clear();
+        for(int u:o) if(mp[u].size()<=2) qv.push_back(u);
+        int ert=0;
+        for(size_t qi=0; qi<qv.size(); qi++){
+            int u=qv[qi];
+            size_t sz=mp[u].size();
+            if(sz==2){
+                auto it=mp[u].begin();
+                int e1=it->second; ++it; int e2=it->second;
+                series(e1,e2);
+            }else if(sz==1){
+                ert=mp[u].begin()->second;
+                break;
+            }
+        }
+        if(!ert){
+            for(int u:o) can[u]=0;
+            return;
+        }
+        // gather reachable reduction tree nodes from ert, preorder then reverse
+        static vector<int> order;
+        order.clear();
+        order.push_back(ert);
+        for(size_t qi=0; qi<order.size(); qi++){
+            int u=order[qi];
+            for(int e=head[u]; e; e=nxt[e]) order.push_back(to[e]);
+        }
+        vector<char> hav(cnt+1,0);
+        // process in reverse preorder (children before parent)
+        for(int ii=(int)order.size()-1; ii>=0; ii--){
+            int u=order[ii];
+            bool hv=(px[u]==rt||py[u]==rt);
+            for(int e=head[u]; e; e=nxt[e]){
+                int v=to[e];
+                if(px[v]==rt || py[v]==rt) hv=true;
+            }
+            hav[u]=hv?1:0;
+            if(hv){
+                can[px[u]]=1; can[py[u]]=1;
+                for(int e=head[u]; e; e=nxt[e]){
+                    int v=to[e];
+                    can[px[v]]=1; can[py[v]]=1;
+                }
+            }
+            if(typ[u]==1){
+                int cc=0;
+                for(int e=head[u]; e; e=nxt[e]) if(typ[to[e]]==2) cc++;
+                if(u<cnt) cc++;
+                res -= (ll)(cc-1)*f[px[u]]*f[py[u]];
+            }else if(typ[u]==2){
+                buc.clear();
+                auto add=[&](int x){ if(vis[x]!=-1){ vis[x]=-1; buc.push_back(x); } };
+                add(px[u]); add(py[u]);
+                for(int e=head[u]; e; e=nxt[e]){ int v=to[e]; add(px[v]); add(py[v]); }
+                ll sum=0;
+                for(int t: buc){ vis[t]=tim; res += f[t]*sum; sum += f[t]; }
+            }
+        }
+        for(int u:o){
+            if(can[u] && u!=rt){ f[rt]+=f[u]; can[u]=0; }
+        }
+        can[rt]=0;
     }
-
-    void build() {
-        for (int i = 0; i < n; ++i)
-            if (!dfn[i]) dfs(i, -1);
+    ll run(){
+        vector<int> dfsStk;
+        dfsStk.reserve(200000);
+        for(int s=1;s<=n;s++){
+            if(dfn[s]) continue;
+            dfn[s]=low[s]=++timer;
+            par[s]=0; it[s]=0;
+            dfsStk.push_back(s);
+            vstk.push_back(s);
+            while(!dfsStk.empty()){
+                int u=dfsStk.back();
+                if(it[u]<(int)g[u].size()){
+                    int v=g[u][it[u]++];
+                    if(v==par[u]) continue;
+                    if(!dfn[v]){
+                        par[v]=u; dfn[v]=low[v]=++timer; it[v]=0;
+                        dfsStk.push_back(v);
+                        vstk.push_back(v);
+                    }else{
+                        if(dfn[v]<low[u]) low[u]=dfn[v];
+                    }
+                }else{
+                    dfsStk.pop_back();
+                    if(!dfsStk.empty()){
+                        int p=dfsStk.back();
+                        if(low[u]<low[p]) low[p]=low[u];
+                        if(low[u]>=dfn[p]){
+                            vector<int> o;
+                            o.reserve(16);
+                            o.push_back(p);
+                            while(vstk.back()!=u){
+                                o.push_back(vstk.back());
+                                vstk.pop_back();
+                            }
+                            o.push_back(vstk.back());
+                            vstk.pop_back();
+                            processBlock(o);
+                        }
+                    }
+                }
+            }
+        }
+        return res;
     }
 };
-
-/* ---------------- series-parallel reduction for one block ---------------- */
-
-struct Reducer {
-    vector<int> ea, eb, head, nxt, tgt, deg, q;
-    vector<char> alive, inq;
-    int K = 0, nv = 0;
-
-    void init(int nv_, int maxE) {
-        nv = nv_;
-        int SZ = 2 * maxE + 4;
-        ea.assign(maxE + 4, 0); eb.assign(maxE + 4, 0);
-        alive.assign(maxE + 4, 0);
-        head.assign(nv, -1);
-        nxt.resize(SZ); tgt.resize(SZ);
-        deg.assign(nv, 0); inq.assign(nv, 0);
-        q.clear();
-        K = 0;
+int main(){
+    int n,m;
+    if(scanf("%d %d",&n,&m)!=2) return 0;
+    Solver S(n);
+    S.eu.assign(m+1,0); S.ev.assign(m+1,0);
+    for(int i=1;i<=m;i++){
+        int u,v; scanf("%d %d",&u,&v);
+        S.addEdge(u,v,i);
     }
-
-    void addEdge(int a, int b) {
-        int id = K++;
-        ea[id] = a; eb[id] = b; alive[id] = 1;
-        int h1 = 2 * id, h2 = h1 + 1;
-        tgt[h1] = b; nxt[h1] = head[a]; head[a] = h1;
-        tgt[h2] = a; nxt[h2] = head[b]; head[b] = h2;
-        ++deg[a]; ++deg[b];
-    }
-
-    int findEdge(int a, int b) const {
-        for (int h = head[a]; h != -1; h = nxt[h]) {
-            int id = h >> 1;
-            if (id >= K || !alive[id]) continue;
-            if (tgt[h] == b) return id;
-        }
-        return -1;
-    }
-
-    void kill(int id) {
-        alive[id] = 0;
-        --deg[ea[id]]; --deg[eb[id]];
-    }
-
-    // Reduce the block with terminals s, t. Return true iff the final graph
-    // is exactly the single edge s-t.
-    bool reduceToEdge(int s, int t) {
-        for (int v = 0; v < nv; ++v)
-            if (v != s && v != t && deg[v] == 2) { inq[v] = 1; q.push_back(v); }
-
-        size_t qi = 0;
-        while (qi < q.size()) {
-            int v = q[qi++];
-            inq[v] = 0;
-            if (v == s || v == t || deg[v] != 2) continue;
-
-            int e1 = -1, e2 = -1;
-            for (int h = head[v]; h != -1; h = nxt[h]) {
-                int id = h >> 1;
-                if (id >= K || !alive[id]) continue;
-                if (e1 < 0) e1 = id; else { e2 = id; break; }
-            }
-            if (e1 < 0 || e2 < 0) continue;
-
-            int a = (ea[e1] == v) ? eb[e1] : ea[e1];
-            int b = (ea[e2] == v) ? eb[e2] : ea[e2];
-
-            if (a == b) {
-                // parallel case: two edges v-a collapse to one
-                kill(e1);
-                if (!inq[a]) { inq[a] = 1; q.push_back(a); }
-                continue;
-            }
-
-            kill(e1); kill(e2);
-            if (findEdge(a, b) < 0) addEdge(a, b);  // merge if parallel
-            for (int w : {a, b})
-                if (!inq[w] && deg[w] == 2) { inq[w] = 1; q.push_back(w); }
-        }
-
-        int cnt = 0, only = -1;
-        for (int id = 0; id < K; ++id)
-            if (alive[id]) { ++cnt; only = id; }
-        if (cnt != 1) return false;
-
-        int a = ea[only], b = eb[only];
-        if (!((a == s && b == t) || (a == t && b == s))) return false;
-
-        for (int v = 0; v < nv; ++v)
-            if (v != s && v != t && deg[v] != 0) return false;
-        return true;
-    }
-};
-
-int main() {
-    if (scanf("%d %d", &n, &m) != 2) return 0;
-
-    eu.assign(m, 0); ev.assign(m, 0);
-    g.assign(n, {});
-    for (int i = 0; i < m; ++i) {
-        int u, v;
-        if (scanf("%d %d", &u, &v) != 2) return 0;
-        --u; --v;
-        eu[i] = u; ev[i] = v;
-        g[u].push_back(i); g[v].push_back(i);
-    }
-
-    Tarjan tj(n);
-    tj.build();
-    int B = (int)tj.comps.size();
-
-    // Block-cut tree: nodes 0..B-1 are blocks, B..B+A-1 are articulation
-    // points.
-    vector<int> cnt(n, 0);
-    for (auto &c : tj.comps)
-        for (int v : c) ++cnt[v];
-
-    vector<int> artVert, artId(n, -1), myNode(n, -1);
-    int A = 0;
-    for (int v = 0; v < n; ++v)
-        if (cnt[v] > 1) { artId[v] = B + A; artVert.push_back(v); ++A; }
-
-    vector<int> blkStart(B + 1, 0), blkVer;
-    for (int i = 0; i < B; ++i) {
-        blkStart[i] = (int)blkVer.size();
-        for (int v : tj.comps[i]) {
-            blkVer.push_back(v);
-            if (artId[v] < 0) myNode[v] = i;
-        }
-    }
-    blkStart[B] = (int)blkVer.size();
-    for (int v = 0; v < n; ++v)
-        if (artId[v] >= 0) myNode[v] = artId[v];
-
-    int T = B + A;
-    vector<vector<int>> tadj(T);
-    for (int i = 0; i < B; ++i)
-        for (int j = blkStart[i]; j < blkStart[i + 1]; ++j) {
-            int v = blkVer[j];
-            if (artId[v] >= 0) {
-                tadj[i].push_back(artId[v]);
-                tadj[artId[v]].push_back(i);
-            }
-        }
-
-    Reducer R;
-    vector<int> seen(T, -1), par(T, -1), loc(n, -1);
-    long long ans = 0;
-
-    for (int u = 0; u < n; ++u) {
-        for (int v = u + 1; v < n; ++v) {
-            int su = myNode[u], sv = myNode[v];
-            if (su < 0 || sv < 0) continue;  // isolated vertex: empty S
-
-            // BFS on the block-cut tree to recover the u-v path.
-            static vector<int> stk;
-            stk.clear();
-            int mark = v * n + u;
-            seen[su] = mark; par[su] = -1;
-            stk.push_back(su);
-
-            for (size_t i = 0; i < stk.size() && seen[sv] != mark; ++i) {
-                int x = stk[i];
-                for (int y : tadj[x])
-                    if (seen[y] != mark) {
-                        seen[y] = mark; par[y] = x; stk.push_back(y);
-                    }
-            }
-            if (seen[sv] != mark) continue;  // disconnected components
-
-            vector<int> path;
-            for (int x = sv; x != -1; x = par[x]) path.push_back(x);
-            reverse(path.begin(), path.end());
-
-            bool ok = true;
-            for (int i = 0, L = (int)path.size(); i < L && ok; ++i) {
-                int x = path[i];
-                if (x >= B) continue;  // articulation node, not a block
-
-                int pL, pR;
-                if (i == 0) {
-                    pL = u;
-                } else {
-                    int y = path[i - 1];
-                    if (y < B) { ok = false; break; }
-                    pL = artVert[y - B];
-                }
-                if (i + 1 == L) {
-                    pR = v;
-                } else {
-                    int y = path[i + 1];
-                    if (y < B) { ok = false; break; }
-                    pR = artVert[y - B];
-                }
-
-                int k = 0;
-                for (int j = blkStart[x]; j < blkStart[x + 1]; ++j)
-                    loc[blkVer[j]] = k++;
-
-                if (pL < 0 || pR < 0 || loc[pL] < 0 || loc[pR] < 0) {
-                    ok = false;
-                } else {
-                    vector<int> &eds = tj.compEdges[x];
-                    R.init(k, (int)eds.size() + k + 4);
-                    for (int e : eds) {
-                        int a = loc[eu[e]], b = loc[ev[e]];
-                        if (a != b && R.findEdge(a, b) < 0) R.addEdge(a, b);
-                    }
-                    if (!R.reduceToEdge(loc[pL], loc[pR])) ok = false;
-                }
-
-                for (int j = blkStart[x]; j < blkStart[x + 1]; ++j)
-                    loc[blkVer[j]] = -1;
-            }
-
-            if (ok) ++ans;
-        }
-    }
-
-    printf("%lld\n", ans);
+    printf("%lld\n",S.run());
     return 0;
 }

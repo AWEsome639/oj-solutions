@@ -1,70 +1,135 @@
 #include <bits/stdc++.h>
 using namespace std;
-struct Node {
-    int l, r;
-    int sz, val, mn, mx;
-    int pri;
-    int rev;
-} t[100005];
-int cnt, root;
-int rnd() { static int x = 123456789; x = x * 1103515245 + 12345; return x & 0x7fffffff; }
-void pull(int p) {
-    t[p].sz = 1 + t[t[p].l].sz + t[t[p].r].sz;
-    t[p].mn = t[p].mx = t[p].val;
-    if (t[p].l) { t[p].mn = min(t[p].mn, t[t[p].l].mn); t[p].mx = max(t[p].mx, t[t[p].l].mx); }
-    if (t[p].r) { t[p].mn = min(t[p].mn, t[t[p].r].mn); t[p].mx = max(t[p].mx, t[t[p].r].mx); }
+
+static const int MAXN = 100005;
+struct SNode {
+    int ch[2];
+    int fa;
+    int sz;
+    unsigned char rev;
+    int val;
+};
+static SNode tr[MAXN + 5];
+static int posNode[MAXN + 5];
+static int rankAtPos[MAXN + 5];
+static int rootNode, n;
+
+static inline int getsz(int x) { return x ? tr[x].sz : 0; }
+static inline void pull(int x) { tr[x].sz = 1 + getsz(tr[x].ch[0]) + getsz(tr[x].ch[1]); }
+static inline void applyRev(int x) {
+    if (!x) return;
+    int t = tr[x].ch[0]; tr[x].ch[0] = tr[x].ch[1]; tr[x].ch[1] = t;
+    tr[x].rev ^= 1;
 }
-void applyRev(int p) { if (!p) return; swap(t[p].l, t[p].r); t[p].rev ^= 1; }
-void push(int p) {
-    if (t[p].rev) {
-        applyRev(t[p].l); applyRev(t[p].r);
-        t[p].rev = 0;
+static inline void push(int x) {
+    if (tr[x].rev) {
+        applyRev(tr[x].ch[0]);
+        applyRev(tr[x].ch[1]);
+        tr[x].rev = 0;
     }
 }
-int newNode(int v) {
-    ++cnt;
-    t[cnt].l = t[cnt].r = 0;
-    t[cnt].sz = 1; t[cnt].val = t[cnt].mn = t[cnt].mx = v;
-    t[cnt].pri = rnd(); t[cnt].rev = 0;
-    return cnt;
+static int build(int l, int r, int fa) {
+    if (l > r) return 0;
+    int mid = (l + r) >> 1;
+    int x;
+    if (mid == 1) x = 1;
+    else if (mid == n + 2) x = n + 2;
+    else x = rankAtPos[mid - 1] + 1;
+    tr[x].fa = fa;
+    tr[x].val = 0;
+    tr[x].rev = 0;
+    tr[x].ch[0] = build(l, mid - 1, x);
+    tr[x].ch[1] = build(mid + 1, r, x);
+    pull(x);
+    return x;
 }
-void split(int p, int k, int &a, int &b) {
-    if (!p) { a = b = 0; return; }
-    push(p);
-    if (t[t[p].l].sz + 1 <= k) { a = p; split(t[p].r, k - t[t[p].l].sz - 1, t[p].r, b); pull(a); }
-    else { b = p; split(t[p].l, k, a, t[p].l); pull(b); }
+static void rotateNode(int x) {
+    int y = tr[x].fa, z = tr[y].fa;
+    int k = (tr[y].ch[1] == x);
+    int b = tr[x].ch[k ^ 1];
+    if (z) tr[z].ch[tr[z].ch[1] == y] = x;
+    tr[x].fa = z;
+    tr[x].ch[k ^ 1] = y;
+    tr[y].fa = x;
+    tr[y].ch[k] = b;
+    if (b) tr[b].fa = y;
+    pull(y);
+    pull(x);
 }
-int merge(int a, int b) {
-    if (!a || !b) return a ? a : b;
-    if (t[a].pri > t[b].pri) { push(a); t[a].r = merge(t[a].r, b); pull(a); return a; }
-    push(b); t[b].l = merge(a, t[b].l); pull(b); return b;
+static int stkPath[MAXN + 5];
+static void splay(int x, int goal) {
+    int top = 0, y = x;
+    stkPath[top++] = y;
+    while (tr[y].fa != goal) { y = tr[y].fa; stkPath[top++] = y; }
+    while (top) push(stkPath[--top]);
+    while (tr[x].fa != goal) {
+        int p = tr[x].fa, g = tr[p].fa;
+        if (g != goal) {
+            if ((tr[p].ch[0] == x) == (tr[g].ch[0] == p)) rotateNode(p);
+            else rotateNode(x);
+        }
+        rotateNode(x);
+    }
+    if (goal == 0) rootNode = x;
 }
-int findPos(int p, int target) {
-    push(p);
-    if (t[p].val == target) return t[t[p].l].sz + 1;
-    if (t[p].l && t[t[p].l].mn <= target && target <= t[t[p].l].mx)
-        return findPos(t[p].l, target);
-    return t[t[p].l].sz + 1 + findPos(t[p].r, target);
+static int kth(int k) {
+    int cur = rootNode;
+    while (true) {
+        push(cur);
+        int ls = getsz(tr[cur].ch[0]);
+        if (k <= ls) cur = tr[cur].ch[0];
+        else if (k == ls + 1) return cur;
+        else { k -= ls + 1; cur = tr[cur].ch[1]; }
+    }
 }
+static void reverseRange(int l, int r) {
+    if (l >= r) return;
+    int x = kth(l);
+    splay(x, 0);
+    int y = kth(r + 2);
+    splay(y, x);
+    applyRev(tr[y].ch[0]);
+}
+static int getRankOfNode(int x) {
+    int top = 0, y = x;
+    stkPath[top++] = y;
+    while (tr[y].fa) { y = tr[y].fa; stkPath[top++] = y; }
+    while (top) push(stkPath[--top]);
+    int rank = getsz(tr[x].ch[0]) + 1;
+    while (tr[x].fa) {
+        int p = tr[x].fa;
+        if (tr[p].ch[1] == x) rank += getsz(tr[p].ch[0]) + 1;
+        x = p;
+    }
+    return rank;
+}
+
 int main() {
-    int n;
-    scanf("%d", &n);
+    if (scanf("%d", &n) != 1) return 0;
+    if (n <= 0) return 0;
     vector<pair<int,int>> v(n);
-    for (int i = 0; i < n; i++) { scanf("%d", &v[i].first); v[i].second = i; }
-    sort(v.begin(), v.end());
-    vector<int> rank(n);
-    for (int r = 0; r < n; r++) rank[v[r].second] = r + 1;
-    root = 0;
-    for (int i = 0; i < n; i++) root = merge(root, newNode(rank[i]));
-    for (int i = 1; i <= n; i++) {
-        int pos = findPos(root, i);
-        printf("%d%c", pos, i == n ? '\n' : ' ');
-        int a, b, c, d;
-        split(root, i - 1, a, b);
-        split(b, pos - (i - 1), c, d);
-        applyRev(c);
-        root = merge(merge(a, c), d);
+    for (int i = 0; i < n; ++i) {
+        int h;
+        if (scanf("%d", &h) != 1) return 0;
+        v[i] = make_pair(h, i);
     }
+    sort(v.begin(), v.end());
+    for (int r = 1; r <= n; ++r) {
+        posNode[r] = r + 1;
+        rankAtPos[v[r - 1].second + 1] = r;
+    }
+    rootNode = build(1, n + 2, 0);
+    string out;
+    out.reserve((size_t)n * 7);
+    char buf[16];
+    for (int i = 1; i <= n; ++i) {
+        int node = posNode[i];
+        int rank = getRankOfNode(node);
+        int pos = rank - 1;
+        int len = snprintf(buf, sizeof(buf), "%d%c", pos, i == n ? '\n' : ' ');
+        out.append(buf, len);
+        reverseRange(i, pos);
+    }
+    fwrite(out.data(), 1, out.size(), stdout);
     return 0;
 }
-// Time: O(n log n), Memory: O(n)

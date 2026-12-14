@@ -1,6 +1,25 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+static const int FSBUF = 1 << 20;
+static char fsbuf[FSBUF];
+static int fspos = 0, fslen = 0;
+static inline int fsRead() {
+    if (fspos >= fslen) {
+        fslen = (int)fread(fsbuf, 1, FSBUF, stdin);
+        fspos = 0;
+        if (fslen <= 0) return -1;
+    }
+    return fsbuf[fspos++];
+}
+static inline int fsInt() {
+    int c;
+    do { c = fsRead(); if (c == -1) return 0; } while (c <= ' ');
+    int v = 0;
+    while (c >= '0' && c <= '9') { v = v * 10 + (c - '0'); c = fsRead(); }
+    return v;
+}
+
 const int MAXN = 1000005;
 
 int n, m, Q;
@@ -44,27 +63,24 @@ void calc(int x) {
 }
 
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-
-    cin >> n >> m >> Q;
+    n = fsInt(); m = fsInt(); Q = fsInt();
     for (int i = 1; i <= m; i++) {
-        int x, y;
-        cin >> x >> y;
+        int x = fsInt(), y = fsInt();
         key[x] = y;
         if (y <= x) addEdge(x + 1, x);
         else addEdge(x, x + 1);
     }
 
-    topoSort();
-
-    for (int i = 1; i <= n; i++) L[i] = R[i] = i;
+    for (int i = 1; i <= n; i++) { ord[i] = i; L[i] = R[i] = i; }
+    {
+        mt19937 rng((unsigned)chrono::steady_clock::now().time_since_epoch().count());
+        shuffle(ord + 1, ord + n + 1, rng);
+    }
     for (int i = 1; i <= n; i++) calc(ord[i]);
 
     string out;
     for (int i = 0; i < Q; i++) {
-        int s, t;
-        cin >> s >> t;
+        int s = fsInt(), t = fsInt();
         out += (L[s] <= t && t <= R[s]) ? "YES\n" : "NO\n";
     }
     cout << out;

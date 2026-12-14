@@ -1,74 +1,71 @@
 #include <bits/stdc++.h>
-// 2450 Sheep: convex polygon triangulation, every triangle has even sheep count.
-// Region parity R[i][j] = parity of sheep inside the convex chain region i..j.
-// Triangle (i,k,j) is even iff R[i][j] xor R[i][k] xor R[k][j] == 0.
 using namespace std;
-
-struct P { long long x, y; };
-
-int n, k, mod;
-vector<P> v, sheep;
-vector<vector<int>> R;
-
-int main() {
-    scanf("%d %d %d", &n, &k, &mod);
-    v.resize(n);
-    sheep.resize(k);
-    for (int i = 0; i < n; ++i) scanf("%lld %lld", &v[i].x, &v[i].y);
-    for (int i = 0; i < k; ++i) scanf("%lld %lld", &sheep[i].x, &sheep[i].y);
-
-    R.assign(n, vector<int>(n, 0));
-
-    // For each pole i, sort sheep by polar angle; the chain region i..j is the
-    // angular wedge between ray i->(i+1) and ray i->j.
-    for (int i = 0; i < n; ++i) {
-        vector<long double> ang;
-        ang.reserve(k);
-        for (const P &p : sheep) {
-            long double a = atan2l((long double)(p.y - v[i].y),
-                                   (long double)(p.x - v[i].x));
-            ang.push_back(a);
-        }
-        sort(ang.begin(), ang.end());
-        for (int j = i + 1; j < n; ++j) {
-            if (j == i + 1) { R[i][j] = 0; continue; }
-            long double a = atan2l((long double)(v[i+1].y - v[i].y),
-                                   (long double)(v[i+1].x - v[i].x));
-            long double b = atan2l((long double)(v[j].y - v[i].y),
-                                   (long double)(v[j].x - v[i].x));
-            if (b < a) swap(a, b);
-            bool wrap = (b - a > acosl(-1.0L));
-            int cnt = 0;
-            if (!wrap) {
-                auto l = lower_bound(ang.begin(), ang.end(), a);
-                auto r = upper_bound(ang.begin(), ang.end(), b);
-                cnt = (int)(r - l);
-            } else {
-                auto l = upper_bound(ang.begin(), ang.end(), a);
-                auto r = lower_bound(ang.begin(), ang.end(), b);
-                cnt = (int)(l - ang.begin() + ang.end() - r);
+typedef long long ll;
+// POI2010 Sheep: convex polygon triangulation where every triangle contains an
+// even number of sheep; count mod m (m not prime, only +,* used).
+// Old code computed wedge parities with atan2 + wrap heuristics (fragile near
+// angle wrap / collinear) and ignored diagonals passing through a sheep.
+// Use rotating calipers with exact cross products: for each sheep and vertex x,
+// find y such that cross(p[x],p[y],o) <= 0; toggle parity of fan triangle
+// (x, y-1, y). A chord collinear with a sheep is marked forbidden.
+// Total sheep is even (2|k), so parity of triangle (i,l,j) equals
+// S[i][l]^S[l][j]^S[j][i] where S[x][y] is parity of the cap x->y along CCW
+// boundary. Interval DP over circular arcs counts valid triangulations.
+struct Pt { ll x, y; };
+static inline ll cross(const Pt &a, const Pt &b, const Pt &c){
+    return (b.x-a.x)*(c.y-a.y) - (b.y-a.y)*(c.x-a.x);
+}
+int main(){
+    int n,k,m;
+    if(scanf("%d %d %d",&n,&k,&m)!=3) return 0;
+    vector<Pt> p(n);
+    for(int i=0;i<n;i++) scanf("%lld %lld",&p[i].x,&p[i].y);
+    vector<Pt> sheep(k);
+    for(int i=0;i<k;i++) scanf("%lld %lld",&sheep[i].x,&sheep[i].y);
+    // statement gives vertices clockwise; reverse to CCW
+    reverse(p.begin(),p.end());
+    vector<char> bad((size_t)n*n, 0), tri((size_t)n*n, 0);
+    for(int si=0; si<k; ++si){
+        const Pt &o=sheep[si];
+        int y=1;
+        for(int x=0;x<n;x++){
+            int guard=0;
+            while(cross(p[x],p[y],o)>0 && guard<n){ y++; if(y==n) y=0; guard++; }
+            if(cross(p[x],p[y],o)==0){
+                bad[(size_t)x*n+y]=1; bad[(size_t)y*n+x]=1;
             }
-            R[i][j] = cnt & 1;
+            tri[(size_t)x*n+y]^=1;
         }
     }
-
-    // Interval DP over the convex polygon.
-    vector<vector<int>> f(n, vector<int>(n, 0));
-    for (int i = 0; i + 1 < n; ++i) f[i][i+1] = 1 % mod;
-    for (int len = 2; len < n; ++len) {
-        for (int i = 0; i + len < n; ++i) {
-            int j = i + len;
-            long long sum = 0;
-            for (int kk = i + 1; kk < j; ++kk) {
-                int tri = R[i][j] ^ R[i][kk] ^ R[kk][j];
-                if (tri == 0) {
-                    sum += (long long)f[i][kk] * f[kk][j];
-                    if (sum >= (1LL << 62)) sum %= mod;
+    vector<char> S((size_t)n*n, 0);
+    for(int d=2; d<n; d++){
+        for(int x=0;x<n;x++){
+            int prev=x+d-1; if(prev>=n) prev-=n;
+            int y=prev+1; if(y>=n) y-=n;
+            S[(size_t)x*n+y] = S[(size_t)x*n+prev] ^ tri[(size_t)x*n+y];
+        }
+    }
+    vector<vector<int>> dp(n, vector<int>(n,0));
+    for(int i=0;i+1<n;i++) dp[i][i+1]=1%m;
+    for(int d=2; d<n; d++){
+        for(int i=0; i+d<n; i++){
+            int j=i+d;
+            if(bad[(size_t)i*n+j]) continue;
+            long long sum=0;
+            const char *Si = &S[(size_t)i*n];
+            for(int s=1;s<d;s++){
+                int l=i+s;
+                if(s>1 && bad[(size_t)i*n+l]) continue;
+                if(d-s>1 && bad[(size_t)l*n+j]) continue;
+                int cnt = (int)(Si[l] ^ S[(size_t)l*n+j] ^ S[(size_t)j*n+i]);
+                if(cnt==0){
+                    sum += (long long)dp[i][l]*dp[l][j] % m;
+                    if(sum >= (1LL<<62)) sum %= m;
                 }
             }
-            f[i][j] = (int)(sum % mod);
+            dp[i][j]=(int)(sum % m);
         }
     }
-    printf("%d\n", f[0][n-1] % mod);
+    printf("%d\n", dp[0][n-1] % m);
     return 0;
 }

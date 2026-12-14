@@ -23,10 +23,10 @@ inline int id(int layer, int r, int c) {
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
-    cin >> H >> W;
-    cin >> A >> B >> C;
+    if(!(cin >> H >> W)) return 0;
+    if(!(cin >> A >> B >> C)) return 0;
     int N;
-    cin >> N;
+    if(!(cin >> N)) return 0;
     vector<int> sr(N), sc(N);
     queue<int> bfsq;
     vector<int> distP(H * (W + 1) + W + 1, -1);
@@ -57,7 +57,7 @@ int main() {
     int total = 3 * V;
     const long long INF = (long long)4e18;
     vector<long long> dist(total, INF);
-    priority_queue<pair<long long, int>, vector<pair<long long, int>>, greater<>> pq;
+    priority_queue<pair<long long, int>, vector<pair<long long, int>>, greater<pair<long long,int>>> pq;
 
     int start = id(0, sr[0], sc[0]);
     dist[start] = 0;

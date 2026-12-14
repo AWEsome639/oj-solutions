@@ -21,13 +21,17 @@ int main() {
     vector<int> a(N+1);
     for (int i=1;i<=N;i++) scanf("%d",&a[i]);
     int ans = 0;
+    static int cur[505];
     for (int i=1;i<=N;i++) {
         int best = 0;
         for (int j=0;j<=K;j++) {
             int h = a[i] + j;
-            int cur = qry(h, j+1) + 1;
-            best = max(best, cur);
-            upd(h, j+1, cur);
+            cur[j] = qry(h, j+1) + 1;
+            best = max(best, cur[j]);
+        }
+        for (int j=0;j<=K;j++) {
+            int h = a[i] + j;
+            upd(h, j+1, cur[j]);
         }
         ans = max(ans, best);
     }

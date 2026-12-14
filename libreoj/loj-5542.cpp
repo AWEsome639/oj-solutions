@@ -2,7 +2,9 @@
 using namespace std;
 
 int main() {
-    int t; scanf("%d", &t);
+    freopen("club.in", "r", stdin);
+    freopen("club.out", "w", stdout);
+    int t; if (scanf("%d", &t) != 1) return 0;
     while (t--) {
         int n; scanf("%d", &n);
         vector<array<long long, 3>> a(n);

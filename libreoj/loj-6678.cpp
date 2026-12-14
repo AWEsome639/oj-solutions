@@ -1,14 +1,43 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+static const int FSBUF = 1 << 20;
+static char fsbuf[FSBUF];
+static int fspos = 0, fslen = 0;
+static inline int fsRead() {
+    if (fspos >= fslen) {
+        fslen = (int)fread(fsbuf, 1, FSBUF, stdin);
+        fspos = 0;
+        if (fslen <= 0) return -1;
+    }
+    return fsbuf[fspos++];
+}
+static inline long long fsLL() {
+    int c;
+    do { c = fsRead(); if (c == -1) return 0; } while (c <= ' ');
+    int sgn = 1;
+    if (c == '-') { sgn = -1; c = fsRead(); }
+    long long v = 0;
+    while (c >= '0' && c <= '9') { v = v * 10 + (c - '0'); c = fsRead(); }
+    return v * sgn;
+}
+static inline int fsInt() { return (int)fsLL(); }
+
 const int MAXN = 250005;
 const int LOG = 19;
+const long long INFLL = (1LL << 60);
 
 struct Bund {
     long long mn, mx, up, down;
 };
 
+static inline Bund emptyB() { return Bund{INFLL, -INFLL, 0, 0}; }
+static inline Bund singleB(long long v) { return Bund{v, v, 0, 0}; }
+static inline bool isEmpty(const Bund &A) { return A.mn > A.mx; }
+
 Bund mergeB(const Bund &A, const Bund &B) {
+    if (isEmpty(A)) return B;
+    if (isEmpty(B)) return A;
     Bund C;
     C.mn = min(A.mn, B.mn);
     C.mx = max(A.mx, B.mx);
@@ -26,14 +55,22 @@ int dep[MAXN];
 int par[LOG][MAXN];
 Bund bun[LOG][MAXN];
 
-void dfs(int u, int p) {
-    par[0][u] = p;
-    if (p == 0) bun[0][u] = Bund{pr[u], pr[u], 0, 0};
-    else bun[0][u] = mergeB(Bund{pr[u], pr[u], 0, 0}, Bund{pr[p], pr[p], 0, 0});
-    for (int v : g[u]) {
-        if (v == p) continue;
-        dep[v] = dep[u] + 1;
-        dfs(v, u);
+void buildTree() {
+    vector<int> order;
+    order.reserve(n);
+    order.push_back(1);
+    dep[1] = 0;
+    par[0][1] = 0;
+    bun[0][1] = singleB(pr[1]);
+    for (size_t qi = 0; qi < order.size(); qi++) {
+        int u = order[qi];
+        for (int v : g[u]) {
+            if (v == par[0][u]) continue;
+            par[0][v] = u;
+            dep[v] = dep[u] + 1;
+            bun[0][v] = mergeB(singleB(pr[v]), singleB(pr[u]));
+            order.push_back(v);
+        }
     }
 }
 
@@ -52,13 +89,11 @@ int lca(int u, int v) {
 }
 
 Bund liftTo(int u, int target) {
-    Bund res{0, 0, 0, 0};
-    bool started = false;
+    Bund res = emptyB();
     int diff = dep[u] - dep[target];
     for (int j = 0; j < LOG; j++) {
         if (diff >> j & 1) {
-            if (!started) { res = bun[j][u]; started = true; }
-            else res = mergeB(res, bun[j][u]);
+            res = mergeB(res, bun[j][u]);
             u = par[j][u];
         }
     }
@@ -66,14 +101,15 @@ Bund liftTo(int u, int target) {
 }
 
 int main() {
-    scanf("%d", &n);
-    for (int i = 1; i <= n; i++) scanf("%lld", &pr[i]);
+    n = fsInt();
+    if (n == 0) return 0;
+    for (int i = 1; i <= n; i++) pr[i] = fsLL();
     for (int i = 1; i < n; i++) {
-        int x, y; scanf("%d %d", &x, &y);
+        int x = fsInt(), y = fsInt();
         g[x].push_back(y);
         g[y].push_back(x);
     }
-    dfs(1, 0);
+    buildTree();
     for (int j = 1; j < LOG; j++) {
         for (int u = 1; u <= n; u++) {
             int mid = par[j - 1][u];
@@ -82,16 +118,15 @@ int main() {
             else bun[j][u] = mergeB(bun[j - 1][u], bun[j - 1][mid]);
         }
     }
-    scanf("%d", &m);
+    m = fsInt();
     while (m--) {
-        int x, y; scanf("%d %d", &x, &y);
+        int x = fsInt(), y = fsInt();
         int l = lca(x, y);
         Bund bx = liftTo(x, l);
         Bund by = liftTo(y, l);
-        swap(by.up, by.down);
+        if (!isEmpty(by)) swap(by.up, by.down);
         Bund all = mergeB(bx, by);
         printf("%lld\n", max(0LL, all.up));
     }
     return 0;
 }
-// Time: O((n+m) log n), Memory: O(n log n)

@@ -1,80 +1,150 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+typedef long long ll;
+const int MAXN = 60005;
+const int MAXSEG = 4 * MAXN;
+
 int n, q;
-vector<vector<pair<int,long long>>> adj;
-long long W = 0, D = 0;
-vector<long long> wt;
+vector<pair<int, ll> > G[MAXN];
+int parent_[MAXN], heavy[MAXN], sz[MAXN], top_[MAXN], dfn[MAXN], rev_[MAXN], timer_;
+ll edgeUp[MAXN], dis_[MAXN];
+int segN;
 
-int tin[60005], tout[60005], euler[60005], timer = 0;
-int up[20][60005];
-long long depth[60005];
-int par[60005];
+ll segMx[MAXSEG], segSum[MAXSEG], segSumW[MAXSEG], lazy_[MAXSEG];
 
-// BIT on euler tour
-vector<long long> bit;
-void bitAdd(int i, long long v) { for (; i <= n; i += i & -i) bit[i] += v; }
-long long bitSum(int i) { long long s = 0; for (; i > 0; i -= i & -i) s += bit[i]; return s; }
-long long subWeight(int v) { return bitSum(tout[v]) - bitSum(tin[v] - 1); }
-
-void dfs(int v, int p, long long d) {
-    tin[v] = ++timer; euler[timer] = v; par[v] = p; depth[v] = d;
-    up[0][v] = p == 0 ? v : p;
-    for (auto &e : adj[v]) if (e.first != p) dfs(e.first, v, d + e.second);
-    tout[v] = timer;
+void buildSeg(int idx, int l, int r) {
+    lazy_[idx] = 0;
+    segMx[idx] = 0;
+    segSum[idx] = 0;
+    if (l == r) {
+        int u = rev_[l];
+        segSumW[idx] = edgeUp[u];
+        return;
+    }
+    int mid = (l + r) >> 1;
+    buildSeg(idx << 1, l, mid);
+    buildSeg(idx << 1 | 1, mid + 1, r);
+    segSumW[idx] = segSumW[idx << 1] + segSumW[idx << 1 | 1];
 }
 
-int lca(int a, int b) {
-    if (depth[a] < depth[b]) swap(a, b);
-    long long diff = depth[a] - depth[b];
-    for (int k = 0; k < 20; k++) if (diff >> k & 1) a = up[k][a];
-    if (a == b) return a;
-    for (int k = 19; k >= 0; k--) if (up[k][a] != up[k][b]) { a = up[k][a]; b = up[k][b]; }
-    return up[0][a];
+inline void applyNode(int idx, ll v) {
+    segMx[idx] += v;
+    segSum[idx] += v * segSumW[idx];
+    lazy_[idx] += v;
 }
-long long dist(int a, int b) { return depth[a] + depth[b] - 2 * depth[lca(a, b)]; }
+inline void pushDown(int idx) {
+    if (lazy_[idx] != 0) {
+        applyNode(idx << 1, lazy_[idx]);
+        applyNode(idx << 1 | 1, lazy_[idx]);
+        lazy_[idx] = 0;
+    }
+}
+void rangeAdd(int idx, int l, int r, int ql, int qr, ll v) {
+    if (ql <= l && r <= qr) { applyNode(idx, v); return; }
+    pushDown(idx);
+    int mid = (l + r) >> 1;
+    if (ql <= mid) rangeAdd(idx << 1, l, mid, ql, qr, v);
+    if (qr > mid) rangeAdd(idx << 1 | 1, mid + 1, r, ql, qr, v);
+    segMx[idx] = max(segMx[idx << 1], segMx[idx << 1 | 1]);
+    segSum[idx] = segSum[idx << 1] + segSum[idx << 1 | 1];
+}
+ll rangeSum(int idx, int l, int r, int ql, int qr) {
+    if (ql <= l && r <= qr) return segSum[idx];
+    pushDown(idx);
+    int mid = (l + r) >> 1;
+    ll res = 0;
+    if (ql <= mid) res += rangeSum(idx << 1, l, mid, ql, qr);
+    if (qr > mid) res += rangeSum(idx << 1 | 1, mid + 1, r, ql, qr);
+    return res;
+}
+int findCentroid(int idx, int l, int r, ll totalW) {
+    if (l == r) return rev_[l];
+    pushDown(idx);
+    int mid = (l + r) >> 1;
+    if (segMx[idx << 1 | 1] * 2 >= totalW)
+        return findCentroid(idx << 1 | 1, mid + 1, r, totalW);
+    return findCentroid(idx << 1, l, mid, totalW);
+}
 
-int centroid;
+void pathAdd(int u, ll v) {
+    while (u != 0) {
+        int t = top_[u];
+        rangeAdd(1, 1, n, dfn[t], dfn[u], v);
+        u = parent_[t];
+    }
+}
+ll pathQuery(int u) {
+    ll res = 0;
+    while (u != 0) {
+        int t = top_[u];
+        res += rangeSum(1, 1, n, dfn[t], dfn[u]);
+        u = parent_[t];
+    }
+    return res;
+}
 
 int main() {
-    scanf("%d%d", &n, &q);
-    adj.assign(n + 1, {});
-    wt.assign(n + 1, 0);
-    bit.assign(n + 2, 0);
+    if (scanf("%d%d", &n, &q) != 2) return 0;
     for (int i = 0; i < n - 1; i++) {
-        int u, v; long long w; scanf("%d%d%lld", &u, &v, &w);
-        adj[u].push_back({v, w});
-        adj[v].push_back({u, w});
+        int u, v; ll w; scanf("%d%d%lld", &u, &v, &w);
+        G[u].push_back(make_pair(v, w));
+        G[v].push_back(make_pair(u, w));
     }
-    dfs(1, 0, 0);
-    for (int k = 1; k < 20; k++)
-        for (int v = 1; v <= n; v++) up[k][v] = up[k-1][up[k-1][v]];
-
-    centroid = 1;
-    while (q--) {
-        int u; long long e; scanf("%d%lld", &u, &e);
-        wt[u] += e; W += e;
-        bitAdd(tin[u], e);
-        D += e * dist(centroid, u);
-        // adjust centroid
-        bool moved = true;
-        while (moved) {
-            moved = false;
-            for (auto &ed : adj[centroid]) {
-                int v = ed.first;
-                long long comp;
-                if (par[v] == centroid) comp = subWeight(v);
-                else comp = W - subWeight(centroid);
-                if (comp > W - comp) { // comp > W/2
-                    D += (W - 2 * comp) * ed.second;
-                    centroid = v;
-                    moved = true;
-                    break;
-                }
-            }
+    vector<int> order;
+    order.reserve(n);
+    vector<int> st;
+    st.push_back(1);
+    parent_[1] = 0; dis_[1] = 0; edgeUp[1] = 0;
+    while (!st.empty()) {
+        int u = st.back(); st.pop_back();
+        order.push_back(u);
+        for (size_t i = 0; i < G[u].size(); i++) {
+            int v = G[u][i].first; ll w = G[u][i].second;
+            if (v == parent_[u]) continue;
+            parent_[v] = u;
+            edgeUp[v] = w;
+            dis_[v] = dis_[u] + w;
+            st.push_back(v);
         }
-        printf("%lld\n", D);
+    }
+    for (int i = 1; i <= n; i++) { sz[i] = 1; heavy[i] = 0; }
+    for (int i = (int)order.size() - 1; i > 0; i--) {
+        int u = order[i];
+        int p = parent_[u];
+        sz[p] += sz[u];
+        if (heavy[p] == 0 || sz[u] > sz[heavy[p]]) heavy[p] = u;
+    }
+    timer_ = 0;
+    vector<int> st2;
+    top_[1] = 1;
+    st2.push_back(1);
+    while (!st2.empty()) {
+        int u = st2.back(); st2.pop_back();
+        dfn[u] = ++timer_;
+        rev_[timer_] = u;
+        for (size_t i = 0; i < G[u].size(); i++) {
+            int v = G[u][i].first;
+            if (v == parent_[u] || v == heavy[u]) continue;
+            top_[v] = v;
+            st2.push_back(v);
+        }
+        if (heavy[u]) {
+            top_[heavy[u]] = top_[u];
+            st2.push_back(heavy[u]);
+        }
+    }
+    buildSeg(1, 1, n);
+    ll totalW = 0, S = 0;
+    while (q--) {
+        int u; ll e; scanf("%d%lld", &u, &e);
+        totalW += e;
+        S += e * dis_[u];
+        pathAdd(u, e);
+        int c = findCentroid(1, 1, n, totalW);
+        ll Gc = pathQuery(c);
+        ll ans = totalW * dis_[c] + S - 2 * Gc;
+        printf("%lld\n", ans);
     }
     return 0;
 }
-// Time: O((n+q) log n), Memory: O(n log n)

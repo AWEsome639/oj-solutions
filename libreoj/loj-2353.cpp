@@ -1,73 +1,67 @@
 #include <bits/stdc++.h>
 using namespace std;
-
-// Li Chao tree for max of lines y = a*x + b, over compressed query points.
-// Buying on day j gives tickets whose value on day i is
-//   a_j * A_i + b_j * B_i, with
-//   a_j = dp[j] * R_j / (R_j * A_j + B_j),
-//   b_j = dp[j]       / (R_j * A_j + B_j).
-// Dividing by B_i and using x_i = A_i / B_i turns this into a 1D line query.
-
-struct Line {
-    double a, b;
-    double eval(double x) const { return a * x + b; }
-};
-
+// NOI2007 currency exchange.
+// dp[i] = max money after day i. Buying on day j with dp[j] gives line
+//   y = (dp[j]*R[j]/(R[j]*A[j]+B[j])) * x + dp[j]/(R[j]*A[j]+B[j])
+// queried at x = A[i]/B[i], then multiplied by B[i].
+// Discrete Li Chao over sorted query coordinates WITHOUT epsilon deduplication
+// (the old code merged coordinates within 1e-12 absolute; on large tests this
+// evaluated a query at a far representative coordinate and inflated answers).
+// Iterative Li Chao for speed.
 int n;
-vector<double> xs;
-vector<Line> tree;
-vector<bool> has;
-
-void insert(int node, int l, int r, Line nw) {
-    if (!has[node]) { tree[node] = nw; has[node] = true; return; }
-    int mid = (l + r) >> 1;
-    bool left = nw.eval(xs[l]) > tree[node].eval(xs[l]);
-    bool middle = nw.eval(xs[mid]) > tree[node].eval(xs[mid]);
-    bool right = nw.eval(xs[r]) > tree[node].eval(xs[r]);
-    if (middle) swap(tree[node], nw);
-    if (l == r) return;
-    if (left != middle) insert(node << 1, l, mid, nw);
-    else if (right != middle) insert(node << 1 | 1, mid + 1, r, nw);
-}
-
-double query(int node, int l, int r, int idx) {
-    double res = -1e100;
-    if (has[node]) res = tree[node].eval(xs[idx]);
-    if (l == r) return res;
-    int mid = (l + r) >> 1;
-    if (idx <= mid) res = max(res, query(node << 1, l, mid, idx));
-    else res = max(res, query(node << 1 | 1, mid + 1, r, idx));
-    return res;
-}
-
-int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
+static vector<double> P, K, H;
+static vector<int> T;
+int main(){
     double S;
-    cin >> n >> S;
-    vector<double> A(n), B(n), R(n), x(n);
-    for (int i = 0; i < n; ++i) {
-        cin >> A[i] >> B[i] >> R[i];
-        x[i] = A[i] / B[i];
-        xs.push_back(x[i]);
+    if(scanf("%d %lf",&n,&S)!=2) return 0;
+    vector<double> A(n+1),B(n+1),R(n+1),X(n+1);
+    for(int i=1;i<=n;i++){
+        scanf("%lf %lf %lf",&A[i],&B[i],&R[i]);
+        X[i]=A[i]/B[i];
     }
-    sort(xs.begin(), xs.end());
-    xs.erase(unique(xs.begin(), xs.end(), [](double p, double q) {
-        return fabs(p - q) < 1e-12;
-    }), xs.end());
-    int m = (int)xs.size();
-    tree.assign(4 * m + 5, {0.0, 0.0});
-    has.assign(4 * m + 5, false);
-
-    double dp = S;
-    for (int i = 0; i < n; ++i) {
-        int idx = lower_bound(xs.begin(), xs.end(), x[i]) - xs.begin();
-        double best = query(1, 0, m - 1, idx);
-        if (best > -1e90) dp = max(dp, best * B[i]);
-        double denom = R[i] * A[i] + B[i];
-        Line ln{dp * R[i] / denom, dp / denom};
-        insert(1, 0, m - 1, ln);
+    P.assign(n+1,0.0);
+    for(int i=1;i<=n;i++) P[i]=X[i];
+    sort(P.begin()+1,P.end());
+    K.assign(4*n+10,0.0); H.assign(4*n+10,0.0); T.assign(4*n+10,0);
+    double *pk=K.data(), *ph=H.data(), *pp=P.data();
+    int *pt=T.data();
+    double dp=S;
+    for(int i=1;i<=n;i++){
+        int pos=(int)(lower_bound(P.begin()+1,P.end(),X[i])-P.begin());
+        // iterative query
+        int node=1,l=1,r=n;
+        double best=-1e300;
+        while(true){
+            double v=pk[pt[node]]*pp[pos]+ph[pt[node]];
+            if(v>best) best=v;
+            if(l==r) break;
+            int mid=(l+r)>>1;
+            if(pos<=mid){ node<<=1; r=mid; }
+            else { node=node<<1|1; l=mid+1; }
+        }
+        double cand=best*B[i];
+        if(cand>dp) dp=cand;
+        double denom=R[i]*A[i]+B[i];
+        pk[i]=dp*R[i]/denom;
+        ph[i]=dp/denom;
+        // insert line i iteratively
+        int x=i;
+        node=1; l=1; r=n;
+        while(true){
+            int mid=(l+r)>>1;
+            double xm=pk[x]*pp[mid]+ph[x];
+            double tm=pk[pt[node]]*pp[mid]+ph[pt[node]];
+            if(xm>tm){ int tmp=pt[node]; pt[node]=x; x=tmp; }
+            if(l==r) break;
+            double xl=pk[x]*pp[l]+ph[x];
+            double tl=pk[pt[node]]*pp[l]+ph[pt[node]];
+            if(xl>tl){ node<<=1; r=mid; continue; }
+            double xr=pk[x]*pp[r]+ph[x];
+            double tr=pk[pt[node]]*pp[r]+ph[pt[node]];
+            if(xr>tr){ node=node<<1|1; l=mid+1; continue; }
+            break;
+        }
     }
-    cout << fixed << setprecision(3) << dp << "\n";
+    printf("%.3f\n",dp);
     return 0;
 }

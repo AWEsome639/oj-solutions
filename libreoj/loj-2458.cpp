@@ -1,186 +1,202 @@
 #include <bits/stdc++.h>
 using namespace std;
+typedef long long ll;
+// POI2010 Ones. sks(n) = ls + ps - L, with
+//   ps = floor(n/2) + (#1-runs)
+//   L  = bitlength(n)
+//   if second-highest bit is 0: ls = 2^(L-2) + (n without top bit) + 1
+//   else                        ls = 2^(L-1)
+// Big integers are stored as signed run lengths in a vector<int>
+// (positive = run of 1s, negative = run of 0s, LSB first).
+static const int MAXLEN = 1000000000;
+typedef vector<int> Big;
 
-// Big integer stored as base-2^64 limbs, least-significant limb first.
-struct BigInt {
-  vector<uint64_t> w;
-  BigInt() {}
-  BigInt(int n) : w(n, 0) {}
-  void trim() {
-    while (!w.empty() && w.back() == 0) w.pop_back();
-    if (w.empty()) w.push_back(0);
-  }
-  int bits() const {
-    if (w.empty()) return 0;
-    int hi = (int)w.size() * 64;
-    for (int i = (int)w.size() - 1; i >= 0; --i) {
-      if (w[i]) { hi = i * 64 + 64 - __builtin_clzll(w[i]); break; }
+static inline void appendRun(Big &b, ll len, int val) {
+    if (len <= 0) return;
+    int ilen = (int)len;
+    int v = val ? ilen : -ilen;
+    if (!b.empty() && ((b.back() > 0) == (v > 0))) b.back() += v;
+    else b.push_back(v);
+}
+static inline void fixLead(Big &b) {
+    while (!b.empty() && b.back() < 0) b.pop_back();
+}
+struct Iter {
+    const Big *b;
+    size_t idx;
+    ll rem;
+    int v;
+    Iter(const Big &x) : b(&x), idx(0), rem(0), v(0) {}
+    inline void load() {
+        while (rem == 0 && idx < b->size()) {
+            int x = (*b)[idx++];
+            v = x > 0 ? 1 : 0;
+            rem = x > 0 ? (ll)x : -(ll)x;
+        }
     }
-    return hi;
-  }
+    inline bool next(ll &len, int &val) {
+        load();
+        if (rem == 0) return false;
+        len = rem; val = v; return true;
+    }
+    inline void consume(ll t) { rem -= t; }
 };
-
-BigInt add(const BigInt& a, const BigInt& b) {
-  BigInt r;
-  int n = max((int)a.w.size(), (int)b.w.size());
-  r.w.resize(n + 1, 0);
-  uint64_t carry = 0;
-  for (int i = 0; i < n; ++i) {
-    uint64_t av = i < (int)a.w.size() ? a.w[i] : 0;
-    uint64_t bv = i < (int)b.w.size() ? b.w[i] : 0;
-    uint64_t s = av + bv + carry;
-    carry = (s < av) ? 1 : 0;
-    r.w[i] = s;
-  }
-  r.w[n] = carry;
-  r.trim();
-  return r;
+static Big addRun(const Big &A, const Big &B) {
+    Big res;
+    res.reserve(A.size() + B.size() + 8);
+    Iter ia(A), ib(B);
+    int r = 0;
+    while (true) {
+        ll la = 0, lb = 0, len;
+        int va = 0, vb = 0;
+        bool ha = ia.next(la, va);
+        bool hb = ib.next(lb, vb);
+        if (!ha && !hb) break;
+        int v1, v2;
+        if (!ha) { len = lb; v1 = 0; v2 = vb; ib.consume(len); }
+        else if (!hb) { len = la; v1 = va; v2 = 0; ia.consume(len); }
+        else {
+            len = la < lb ? la : lb;
+            v1 = va; v2 = vb;
+            ia.consume(len); ib.consume(len);
+        }
+        int s = v1 + v2;
+        if (s == 0) {
+            if (r == 0) appendRun(res, len, 0);
+            else { appendRun(res, 1, 1); appendRun(res, len - 1, 0); r = 0; }
+        } else if (s == 1) {
+            appendRun(res, len, 1 - r);
+        } else {
+            if (r == 0) { appendRun(res, 1, 0); appendRun(res, len - 1, 1); }
+            else appendRun(res, len, 1);
+            r = 1;
+        }
+    }
+    if (r == 1) appendRun(res, 1, 1);
+    fixLead(res);
+    return res;
 }
-
-// assumes a >= b
-BigInt sub(const BigInt& a, const BigInt& b) {
-  BigInt r;
-  int n = (int)a.w.size();
-  r.w.resize(n, 0);
-  uint64_t borrow = 0;
-  for (int i = 0; i < n; ++i) {
-    uint64_t av = a.w[i];
-    uint64_t bv = i < (int)b.w.size() ? b.w[i] : 0;
-    uint64_t d = av - bv - borrow;
-    borrow = (av < bv) || (av == bv && borrow) ? 1 : 0;
-    r.w[i] = d;
-  }
-  r.trim();
-  return r;
+static Big subRun(const Big &A, const Big &B) {
+    Big res;
+    res.reserve(A.size() + B.size() + 8);
+    Iter ia(A), ib(B);
+    int r = 0;
+    while (true) {
+        ll la = 0, lb = 0, len;
+        int va = 0, vb = 0;
+        bool ha = ia.next(la, va);
+        bool hb = ib.next(lb, vb);
+        if (!ha && !hb) break;
+        int v1, v2;
+        if (!ha) { len = lb; v1 = 0; v2 = vb; ib.consume(len); }
+        else if (!hb) { len = la; v1 = va; v2 = 0; ia.consume(len); }
+        else {
+            len = la < lb ? la : lb;
+            v1 = va; v2 = vb;
+            ia.consume(len); ib.consume(len);
+        }
+        if (v1 == 0 && v2 == 0) appendRun(res, len, r);
+        else if (v1 == 1 && v2 == 0) {
+            if (r == 0) appendRun(res, len, 1);
+            else { appendRun(res, 1, 0); appendRun(res, len - 1, 1); r = 0; }
+        } else if (v1 == 1 && v2 == 1) {
+            appendRun(res, len, r);
+        } else {
+            if (r == 0) { appendRun(res, 1, 1); appendRun(res, len - 1, 0); r = 1; }
+            else appendRun(res, len, 0);
+        }
+    }
+    fixLead(res);
+    return res;
 }
-
-BigInt sub_small(const BigInt& a, uint64_t c) {
-  BigInt r = a;
-  uint64_t borrow = c;
-  for (int i = 0; i < (int)r.w.size() && borrow; ++i) {
-    uint64_t d = r.w[i] - borrow;
-    borrow = (r.w[i] < borrow) ? 1 : 0;
-    r.w[i] = d;
-  }
-  r.trim();
-  return r;
+static Big fromInt(ll x) {
+    Big b;
+    while (x > 0) {
+        int bit = (int)(x & 1LL);
+        appendRun(b, 1, bit);
+        x >>= 1;
+    }
+    fixLead(b);
+    return b;
 }
-
-BigInt shr1(const BigInt& a) {
-  BigInt r = a;
-  for (int i = (int)r.w.size() - 1; i >= 0; --i) {
-    uint64_t cur = r.w[i];
-    uint64_t in = (i + 1 < (int)r.w.size()) ? (r.w[i + 1] & 1ULL) : 0;
-    r.w[i] = (cur >> 1) | (in << 63);
-  }
-  r.trim();
-  return r;
+static Big powOfTwo(ll k) {
+    Big b;
+    if (k > 0) appendRun(b, k, 0);
+    appendRun(b, 1, 1);
+    return b;
 }
-
-BigInt shl1(const BigInt& a) {
-  BigInt r;
-  r.w.resize(a.w.size() + 1, 0);
-  for (int i = (int)a.w.size() - 1; i >= 0; --i) {
-    uint64_t in = i ? (a.w[i - 1] >> 63) : 0;
-    r.w[i] = (a.w[i] << 1) | in;
-  }
-  r.trim();
-  return r;
-}
-
-BigInt power2(int p) {
-  BigInt r((p >> 6) + 1);
-  r.w[p >> 6] |= 1ULL << (p & 63);
-  return r;
-}
-
 int main() {
-  int k;
-  if (scanf("%d", &k) != 1) return 0;
-  vector<uint64_t> run(k);
-  uint64_t L = 0;
-  for (int i = 0; i < k; ++i) {
-    long long x;
-    scanf("%lld", &x);
-    run[i] = (uint64_t)x;
-    L += run[i];
-  }
-
-  if (L == 1) {
-    // n = 1, sks(1) = 1 = "1"
-    printf("1\n1\n");
-    return 0;
-  }
-
-  int words = (int)((L + 63) / 64);
-  BigInt n(words);
-  uint64_t popc = 0;
-  uint64_t zero_pairs = 0;
-
-  int bitval = 1;
-  uint64_t idx = 0;
-  for (int i = 0; i < k; ++i) {
-    uint64_t len = run[i];
-    uint64_t p_hi = L - 1 - idx;
-    uint64_t p_lo = p_hi - len + 1;
-    if (bitval == 1) popc += len;
-    else if (len >= 1) zero_pairs += len - 1;
-
-    for (uint64_t w = p_lo >> 6; w <= (p_hi >> 6); ++w) {
-      uint64_t a = max(p_lo, w << 6);
-      uint64_t b = min(p_hi, (w << 6) + 63);
-      int la = (int)(a - (w << 6));
-      int lb = (int)(b - (w << 6));
-      uint64_t mask = ((~0ULL) >> (63 - (lb - la))) << la;
-      if (bitval == 1) n.w[w] |= mask;
-      else n.w[w] &= ~mask;
+    int k;
+    if (scanf("%d", &k) != 1) return 0;
+    vector<int> raw(k);
+    ll Lsum = 0;
+    for (int i = 0; i < k; ++i) {
+        int x;
+        if (scanf("%d", &x) != 1) return 0;
+        raw[i] = x;
+        Lsum += x;
     }
-    idx += len;
-    bitval ^= 1;
-  }
-
-  // second bit of n (position L-2, 0-indexed from LSB)
-  int b1 = (n.w[(L - 2) >> 6] >> ((L - 2) & 63)) & 1;
-
-  BigInt half = shr1(n);
-  BigInt ans;
-
-  if (b1 == 1) {
-    // sks = n + 2^(L-1) - popcount - floor(n/2) - C
-    ans = add(n, power2((int)L - 1));
-    ans = sub_small(ans, popc);
-    ans = sub(ans, half);
-    ans = sub_small(ans, zero_pairs);
-  } else {
-    // sks = 2n - 2^(L-2) + 1 - popcount - floor(n/2) - C
-    ans = shl1(n);
-    ans = sub(ans, power2((int)L - 2));
-    ans = add(ans, power2(0));
-    ans = sub_small(ans, popc);
-    ans = sub(ans, half);
-    ans = sub_small(ans, zero_pairs);
-  }
-
-  // convert ans to REP
-  int hb = ans.bits();
-  vector<uint64_t> rep;
-  int cur = -1;
-  uint64_t cnt = 0;
-  for (int p = hb - 1; p >= 0; --p) {
-    int b = (ans.w[p >> 6] >> (p & 63)) & 1;
-    if (b != cur) {
-      if (cnt) rep.push_back(cnt);
-      cur = b;
-      cnt = 1;
+    if (k == 0) return 0;
+    if (Lsum == 1) { printf("1\n1\n"); return 0; }
+    int topLen = raw[0];
+    int second = (topLen >= 2) ? 1 : 0;
+    // convert raw to LSB-first signed run vector N
+    Big N(k);
+    for (int t = 0; t < k; ++t) {
+        int orig = k - 1 - t;
+        int len = raw[orig];
+        int positive = ((orig & 1) == 0);
+        N[t] = positive ? len : -len;
+    }
+    vector<int>().swap(raw);
+    ll cnt1 = (k + 1LL) / 2;
+    // half = floor(N/2)
+    Big half;
+    half.reserve(k);
+    {
+        int first = N[0];
+        int alen = first > 0 ? first : -first;
+        if (alen > 1) {
+            appendRun(half, alen - 1, first > 0 ? 1 : 0);
+            for (int i = 1; i < k; ++i) appendRun(half, N[i] > 0 ? N[i] : -(ll)N[i], N[i] > 0 ? 1 : 0);
+        } else {
+            for (int i = 1; i < k; ++i) appendRun(half, N[i] > 0 ? N[i] : -(ll)N[i], N[i] > 0 ? 1 : 0);
+        }
+    }
+    Big tiny = fromInt(cnt1);
+    Big ps = addRun(half, tiny);
+    { Big().swap(half); Big().swap(tiny); }
+    Big cs = fromInt(Lsum);
+    Big ls;
+    if (second == 1) {
+        ls = powOfTwo(Lsum - 1);
+        { Big().swap(N); }
     } else {
-      ++cnt;
+        // clear top bit (top run has length 1 when second bit is 0)
+        N.pop_back();
+        fixLead(N);
+        Big pw = powOfTwo(Lsum - 2);
+        Big t = addRun(pw, N);
+        { Big().swap(pw); Big().swap(N); }
+        Big one = fromInt(1);
+        ls = addRun(t, one);
+        { Big().swap(t); Big().swap(one); }
     }
-  }
-  if (cnt) rep.push_back(cnt);
-
-  printf("%d\n", (int)rep.size());
-  for (size_t i = 0; i < rep.size(); ++i) {
-    printf("%llu%c", (unsigned long long)rep[i], i + 1 == rep.size() ? '\n' : ' ');
-  }
-  return 0;
+    Big total = addRun(ls, ps);
+    { Big().swap(ls); Big().swap(ps); }
+    Big ans = subRun(total, cs);
+    { Big().swap(total); Big().swap(cs); }
+    int m = (int)ans.size();
+    string out;
+    out.reserve((size_t)m * 8 + 16);
+    char buf[24];
+    int len = snprintf(buf, sizeof(buf), "%d\n", m);
+    out.append(buf, len);
+    for (int i = m - 1; i >= 0; --i) {
+        int x = ans[i] > 0 ? ans[i] : -ans[i];
+        len = snprintf(buf, sizeof(buf), "%d%c", x, i == 0 ? '\n' : ' ');
+        out.append(buf, len);
+    }
+    fwrite(out.data(), 1, out.size(), stdout);
+    return 0;
 }

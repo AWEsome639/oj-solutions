@@ -1,6 +1,28 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+static const int FSBUF = 1 << 20;
+static char fsbuf[FSBUF];
+static int fspos = 0, fslen = 0;
+static inline int fsRead() {
+    if (fspos >= fslen) {
+        fslen = (int)fread(fsbuf, 1, FSBUF, stdin);
+        fspos = 0;
+        if (fslen <= 0) return -1;
+    }
+    return fsbuf[fspos++];
+}
+static inline long long fsLL() {
+    int c;
+    do { c = fsRead(); if (c == -1) return 0; } while (c <= ' ');
+    int sgn = 1;
+    if (c == '-') { sgn = -1; c = fsRead(); }
+    long long v = 0;
+    while (c >= '0' && c <= '9') { v = v * 10 + (c - '0'); c = fsRead(); }
+    return v * sgn;
+}
+static inline int fsInt() { return (int)fsLL(); }
+
 typedef long long ll;
 typedef unsigned long long ull;
 
@@ -59,13 +81,22 @@ void factorize(ull n, map<ull, int> &fac) {
     factorize(n / d, fac);
 }
 
-ll extgcd(ll a, ll b, ll &x, ll &y) {
-    if (b == 0) { x = 1; y = 0; return a; }
-    ll x1, y1;
-    ll g = extgcd(b, a % b, x1, y1);
-    x = y1;
-    y = x1 - (a / b) * y1;
-    return g;
+ll mulMod(ll a, ll b, ll mod) {
+    a %= mod; if (a < 0) a += mod;
+    b %= mod; if (b < 0) b += mod;
+    return (ll)((__int128)a * b % mod);
+}
+ll modInverse(ll a, ll mod) {
+    __int128 t = 0, newt = 1;
+    ll r = mod, newr = a % mod;
+    while (newr != 0) {
+        ll q = r / newr;
+        ll tmp = r - q * newr; r = newr; newr = tmp;
+        __int128 tmp2 = t - (__int128)q * newt; t = newt; newt = tmp2;
+    }
+    t %= mod;
+    if (t < 0) t += mod;
+    return (ll)t;
 }
 
 int n, m, k;
@@ -73,21 +104,18 @@ vector<ll> bvec;
 vector<vector<ll>> apos;
 
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
     srand(12345);
-    cin >> n >> m >> k;
+    n = fsInt(); m = fsInt(); k = fsInt();
     bvec.resize(m + 1);
-    for (int j = 1; j <= m; j++) cin >> bvec[j];
+    for (int j = 1; j <= m; j++) bvec[j] = fsLL();
     apos.assign(n + 1, vector<ll>(m + 1));
     for (int i = 1; i <= n; i++) {
-        for (int j = 1; j <= m; j++) cin >> apos[i][j];
+        for (int j = 1; j <= m; j++) apos[i][j] = fsLL();
     }
 
     while (k--) {
-        int x;
-        ll M;
-        cin >> x >> M;
+        int x = fsInt();
+        ll M = fsLL();
         map<ull, int> fac;
         factorize((ull)M, fac);
 
@@ -123,13 +151,11 @@ int main() {
 
         ll pmod = 1, qmod = 1;
         for (int j = 1; j <= m; j++) {
-            pmod = pmod * (bb[j] % M) % M;
-            qmod = qmod * (aa[j] % M) % M;
+            pmod = mulMod(pmod, bb[j] % M, M);
+            qmod = mulMod(qmod, aa[j] % M, M);
         }
-        ll inv, y;
-        extgcd(qmod, M, inv, y);
-        inv = (inv % M + M) % M;
-        cout << pmod * inv % M << "\n";
+        ll inv = modInverse(qmod, M);
+        cout << mulMod(pmod, inv, M) << "\n";
     }
     return 0;
 }

@@ -1,168 +1,182 @@
 #include <bits/stdc++.h>
-// LOJ 6518: minimize sum |b_i - a_i| subject to range max/min constraints.
-// type=1: k-th element is maximum of [l,r]  => b_k >= b_j (j in [l,r])
-// type=0: k-th element is minimum of [l,r]  => b_k <= b_j (j in [l,r])
-// L1 isotonic regression on a partial order: overall binary search on the
-// candidate value, Dinic min-cut decides the side of each element at the split
-// value; two segment trees optimize the range implication edges.
 using namespace std;
+typedef long long ll;
+typedef array<int,4> Con;
+static const ll INF = (1LL << 55);
 
-#define N 5005
-#define ll long long
-#define oo 0x3f3f3f3f
-#define vi vector<int>
-#define L (k<<1)
-#define R (L+1)
+struct Sgt {
+    static const int MAXS = 20010;
+    ll mn[MAXS];
+    ll tag[MAXS];
+    int pos[MAXS];
 
-struct ji {
-    int nex, to, len;
-} edge[N << 6];
-
-queue<int> q;
-int n, m, p, l, r, k, lx[N][2], rx[N][2], w[N], v[N], a[N], ans[N];
-int V, E, leaf[N], head[N << 5], work[N << 5], d[N << 5], vis[N << 5], bl[N];
-
-bool cmp(int x, int y) {
-    return (bl[x] < bl[y]) || (bl[x] == bl[y]) && (x < y);
-}
-
-void add(int x, int y, int z) {
-    edge[E].nex = head[x];
-    edge[E].to = y;
-    edge[E].len = z;
-    head[x] = E++;
-    if (E & 1) add(y, x, 0);
-}
-
-bool bfs() {
-    memset(d, oo, sizeof(d));
-    d[0] = 0;
-    q.push(0);
-    while (!q.empty()) {
-        int k = q.front();
-        q.pop();
-        for (int i = head[k]; i != -1; i = edge[i].nex)
-            if ((edge[i].len) && (d[edge[i].to] == oo)) {
-                d[edge[i].to] = d[k] + 1;
-                q.push(edge[i].to);
-            }
-    }
-    return d[(V << 1) + n + 1] < oo;
-}
-
-int dfs(int k, int s) {
-    if (k > (V << 1) + n) return s;
-    for (int &i = work[k]; i != -1; i = edge[i].nex)
-        if ((edge[i].len) && (d[edge[i].to] == d[k] + 1)) {
-            int p = dfs(edge[i].to, min(s, edge[i].len));
-            if (p) {
-                edge[i].len -= p;
-                edge[i ^ 1].len += p;
-                return p;
-            }
+    void init(int n) {
+        int sz = 4 * (n + 2) + 5;
+        for (int i = 1; i < sz; ++i) {
+            mn[i] = INF;
+            tag[i] = 0;
+            pos[i] = 1 << 30;
         }
-    return 0;
-}
-
-void dinic() {
-    while (bfs()) {
-        memcpy(work, head, sizeof(work));
-        while (dfs(0, oo)) ;
     }
-}
-
-void dfsvis(int k) {
-    if (vis[k]) return;
-    vis[k] = 1;
-    for (int i = head[k]; i != -1; i = edge[i].nex)
-        if (edge[i].len) dfsvis(edge[i].to);
-}
-
-void build(int k, int l, int r) {
-    if (l == r) {
-        leaf[l] = k;
-        V = max(V, k);
-        return;
+    inline void apply(int u, ll x) {
+        mn[u] += x;
+        tag[u] += x;
     }
-    int mid = (l + r >> 1);
-    build(L, l, mid);
-    build(R, mid + 1, r);
-}
-
-void update(int k, int l, int r, int x, int y, int z, int p) {
-    if ((l > y) || (x > r)) return;
-    if ((x <= l) && (r <= y)) {
-        if (p) add(k, z + V, oo);
-        else add(z, k + V, oo);
-        return;
-    }
-    int mid = (l + r >> 1);
-    update(L, l, mid, x, y, z, p);
-    update(R, mid + 1, r, x, y, z, p);
-}
-
-void solve(int l, int r, int x, int y) {
-    if (x == y) {
-        for (int i = l; i <= r; i++) ans[a[i]] = v[x];
-        return;
-    }
-    int mid = (x + y >> 1);
-    V = E = 0;
-    build(1, 1, r - l + 1);
-    for (int i = 0; i <= (V << 1) + n + 1; i++) head[i] = -1;
-    for (int i = 2; i <= V; i++) {
-        add(i, i / 2, oo);
-        add(i / 2 + V, i + V, oo);
-    }
-    for (int i = l; i <= r; i++) {
-        add((V << 1) + i, leaf[i - l + 1], oo);
-        add(leaf[i - l + 1] + V, (V << 1) + i, oo);
-        if (w[a[i]] >= v[mid + 1]) add(0, (V << 1) + i, 1);
-        else add((V << 1) + i, (V << 1) + n + 1, 1);
-    }
-    for (int i = l; i <= r; i++)
-        for (int j = 0; j < 2; j++) {
-            int x = lx[a[i]][j], y = rx[a[i]][j];
-            int wx = lower_bound(a + l, a + r + 1, x) - a - l + 1;
-            int wy = upper_bound(a + l, a + r + 1, y) - a - l;
-            if (wx < wy) update(1, 1, r - l + 1, wx, wy, leaf[i - l + 1], j);
+    inline void pushdown(int u) {
+        if (tag[u] != 0) {
+            apply(u << 1, tag[u]);
+            apply(u << 1 | 1, tag[u]);
+            tag[u] = 0;
         }
-    dinic();
-    for (int i = 0; i <= (V << 1) + n + 1; i++) vis[i] = 0;
-    dfsvis(0);
-    for (int i = l; i <= r; i++) {
-        if ((w[a[i]] >= v[mid + 1]) && (vis[leaf[i - l + 1]]) ||
-            (w[a[i]] < v[mid + 1]) && (vis[leaf[i - l + 1] + V]))
-            bl[a[i]] = 1;
-        else bl[a[i]] = 0;
     }
-    sort(a + l, a + r + 1, cmp);
-    for (int i = l; i <= r + 1; i++) {
-        if ((bl[a[i]]) || (i > r)) {
-            if (l < i) solve(l, i - 1, x, mid);
-            if (i <= r) solve(i, r, mid + 1, y);
+    inline void pull(int u) {
+        int l = u << 1, r = l | 1;
+        if (mn[l] < mn[r] || (mn[l] == mn[r] && pos[l] < pos[r])) {
+            mn[u] = mn[l]; pos[u] = pos[l];
+        } else {
+            mn[u] = mn[r]; pos[u] = pos[r];
+        }
+    }
+    void update_id(int u, int L, int R, int x, ll y) {
+        if (L == R) {
+            mn[u] = y; pos[u] = x;
             return;
         }
+        int M = (L + R) >> 1;
+        pushdown(u);
+        if (x <= M) update_id(u << 1, L, M, x, y);
+        else update_id(u << 1 | 1, M + 1, R, x, y);
+        pull(u);
     }
+    void update(int u, int L, int R, int l, int r, ll x) {
+        if (l <= L && R <= r) {
+            apply(u, x);
+            return;
+        }
+        int M = (L + R) >> 1;
+        pushdown(u);
+        if (l <= M) update(u << 1, L, M, l, r, x);
+        if (r > M) update(u << 1 | 1, M + 1, R, l, r, x);
+        pull(u);
+    }
+    void query(int u, int L, int R, int l, int r, ll &bestVal, int &bestPos) {
+        if (l <= L && R <= r) {
+            if (mn[u] < bestVal || (mn[u] == bestVal && pos[u] < bestPos)) {
+                bestVal = mn[u];
+                bestPos = pos[u];
+            }
+            return;
+        }
+        int M = (L + R) >> 1;
+        pushdown(u);
+        if (l <= M) query(u << 1, L, M, l, r, bestVal, bestPos);
+        if (r > M) query(u << 1 | 1, M + 1, R, l, r, bestVal, bestPos);
+    }
+};
+
+static Sgt T[2];
+static int Ncur;
+static int Lb[5010][2], Rb[5010][2], posDP[5010][2], sideArr[5010];
+static ll dp[5010][2];
+static int prefCnt[5010][2];
+static ll answer = 0;
+
+static void solve(int l, int r, const vector<int> &a, const vector<Con> &v) {
+    if (a.empty()) return;
+    if (l == r) {
+        for (size_t i = 0; i < a.size(); ++i) answer += llabs((ll)a[i] - l);
+        return;
+    }
+    int mid = (l + r) >> 1;
+    int n = (int)a.size();
+    Ncur = n;
+    for (int i = 1; i <= n; ++i) {
+        Lb[i][0] = Lb[i][1] = Rb[i][0] = Rb[i][1] = i;
+    }
+    for (size_t idx = 0; idx < v.size(); ++idx) {
+        int op = v[idx][0], L = v[idx][1], R = v[idx][2], k = v[idx][3];
+        if (L < Lb[k][op]) Lb[k][op] = L;
+        if (R > Rb[k][op]) Rb[k][op] = R;
+    }
+    T[0].init(n);
+    T[1].init(n);
+    T[0].update_id(1, 0, n, 0, 0);
+    T[1].update_id(1, 0, n, 0, 0);
+    static int stk[2][5010];
+    int top[2] = {0, 0};
+    for (int i = 1; i <= n; ++i) {
+        for (int j = 0; j < 2; ++j) {
+            ll cost = llabs((ll)a[i - 1] - mid - j);
+            T[j].update(1, 0, n, 0, i - 1, cost);
+            T[j].update(1, 0, n, Lb[i][j ^ 1], i - 1, 1000000000LL);
+            while (top[j] > 0 && Rb[stk[j][top[j] - 1]][j ^ 1] <= Rb[i][j ^ 1]) --top[j];
+            if (Rb[i][j ^ 1] == i) {
+                int p = (top[j] == 0) ? 0 : stk[j][top[j] - 1];
+                ll bestVal = INF;
+                int bestPos = 1 << 30;
+                T[j].query(1, 0, n, p, i - 1, bestVal, bestPos);
+                dp[i][j] = bestVal;
+                posDP[i][j] = bestPos;
+            } else {
+                dp[i][j] = INF;
+                posDP[i][j] = 0;
+            }
+            stk[j][top[j]++] = i;
+        }
+        for (int j = 0; j < 2; ++j) {
+            T[j ^ 1].update_id(1, 0, n, i, dp[i][j]);
+        }
+    }
+    int x = (dp[n][0] < dp[n][1]) ? 0 : 1;
+    int p = n;
+    while (p > 0) {
+        int pp = posDP[p][x];
+        for (int i = pp + 1; i <= p; ++i) sideArr[i] = x;
+        p = pp;
+        x ^= 1;
+    }
+    vector<int> al, ar;
+    al.reserve(n); ar.reserve(n);
+    prefCnt[0][0] = prefCnt[0][1] = 0;
+    for (int i = 1; i <= n; ++i) {
+        prefCnt[i][0] = prefCnt[i - 1][0];
+        prefCnt[i][1] = prefCnt[i - 1][1];
+        prefCnt[i][sideArr[i]]++;
+        if (sideArr[i] == 0) al.push_back(a[i - 1]);
+        else ar.push_back(a[i - 1]);
+    }
+    vector<Con> vl, vr;
+    vl.reserve(v.size()); vr.reserve(v.size());
+    for (size_t idx = 0; idx < v.size(); ++idx) {
+        int op = v[idx][0], L = v[idx][1], R = v[idx][2], k = v[idx][3];
+        if (sideArr[k] == 0) {
+            Con c; c[0] = op; c[1] = prefCnt[L - 1][0] + 1; c[2] = prefCnt[R][0]; c[3] = prefCnt[k][0];
+            vl.push_back(c);
+        } else {
+            Con c; c[0] = op; c[1] = prefCnt[L - 1][1] + 1; c[2] = prefCnt[R][1]; c[3] = prefCnt[k][1];
+            vr.push_back(c);
+        }
+    }
+    solve(l, mid, al, vl);
+    solve(mid + 1, r, ar, vr);
 }
 
 int main() {
-    scanf("%d%d", &n, &m);
-    for (int i = 1; i <= n; i++) scanf("%d", &w[i]);
-    for (int i = 1; i <= n; i++)
-        for (int j = 0; j < 2; j++) lx[i][j] = rx[i][j] = i;
-    for (int i = 1; i <= m; i++) {
-        scanf("%d%d%d%d", &p, &l, &r, &k);
-        lx[k][p] = min(lx[k][p], l);
-        rx[k][p] = max(rx[k][p], r);
+    int n, m;
+    if (scanf("%d %d", &n, &m) != 2) return 0;
+    vector<int> a(n);
+    for (int i = 0; i < n; ++i) scanf("%d", &a[i]);
+    vector<Con> v;
+    v.reserve(m);
+    for (int i = 0; i < m; ++i) {
+        int op, l, r, k;
+        scanf("%d %d %d %d", &op, &l, &r, &k);
+        Con c; c[0] = op; c[1] = l; c[2] = r; c[3] = k;
+        v.push_back(c);
     }
-    memcpy(v, w, sizeof(v));
-    sort(v + 1, v + n + 1);
-    int nn = unique(v + 1, v + n + 1) - v - 1;
-    for (int i = 1; i <= n; i++) a[i] = i;
-    solve(1, n, 1, nn);
-    ll sum = 0;
-    for (int i = 1; i <= n; i++) sum += abs(ans[i] - w[i]);
-    printf("%lld\n", sum);
+    int lo = a[0], hi = a[0];
+    for (int i = 1; i < n; ++i) { if (a[i] < lo) lo = a[i]; if (a[i] > hi) hi = a[i]; }
+    solve(lo, hi, a, v);
+    printf("%lld\n", answer);
     return 0;
 }
