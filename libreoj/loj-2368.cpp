@@ -53,7 +53,7 @@ int main() {
     cin.tie(nullptr);
 
     int n, m;
-    cin >> n >> m;
+    if (!(cin >> n >> m)) return 0;
     int a, b;
     cin >> a >> b;
     vector<long long> c(n + 1);
@@ -100,7 +100,6 @@ int main() {
 
     vector<int> ans;
     for (int v = 1; v <= n; ++v) {
-        if (v == a || v == b) continue;
         if (vis[in(v)] && !vis[out(v)]) ans.push_back(v);
     }
     sort(ans.begin(), ans.end());

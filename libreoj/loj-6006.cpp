@@ -91,7 +91,7 @@ int main() {
                 cout << ' ' << e.to - k;
             }
         }
-        cout << '\n';
+        cout << " \n";
     }
     return 0;
 }
