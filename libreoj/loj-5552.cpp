@@ -2,6 +2,8 @@
 using namespace std;
 
 int main(){
+    freopen("candy.in", "r", stdin);
+    freopen("candy.out", "w", stdout);
     ios::sync_with_stdio(false); cin.tie(nullptr);
     int n; long long m;
     cin >> n >> m;

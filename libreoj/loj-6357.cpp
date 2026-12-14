@@ -1,49 +1,76 @@
 #include <bits/stdc++.h>
 using namespace std;
-const long long MOD=1000000007;
-const long long INV2=500000004;
-const long long INVINV2=2; // 1/INV2 mod MOD
+typedef long long ll;
+static const ll MOD = 1000000007LL;
+static const ll INV2 = 500000004LL;
 
-long long pw(long long a,long long b){long long r=1;while(b){if(b&1)r=r*a%MOD;a=a*a%MOD;b>>=1;}return r;}
+ll modpow(ll a, ll e) {
+    ll r = 1;
+    while (e) {
+        if (e & 1) r = r * a % MOD;
+        a = a * a % MOD;
+        e >>= 1;
+    }
+    return r;
+}
 
-int main(){
-    ios::sync_with_stdio(false); cin.tie(nullptr);
-    int n; long long k; cin>>n>>k;
-    vector<long long> dp(1,1);
-    for(int i=2;i<=n;i++){
-        int v=(int)(((k-1)%i+i)%i);
-        int r=(int)(k%i);
-        vector<long long> c(i,0);
-        for(int j=0;j<i;j++){
-            if(j==v){c[j]=0;continue;}
-            int idx=((j-v-1)%(i-1)+(i-1))%(i-1);
-            c[j]=INV2*dp[idx]%MOD;
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n;
+    ll k;
+    if (!(cin >> n >> k)) return 0;
+    vector<ll> invPow2(n + 1), invDen(n + 1);
+    invPow2[0] = 1;
+    for (int i = 1; i <= n; i++) invPow2[i] = invPow2[i - 1] * INV2 % MOD;
+    for (int i = 1; i <= n; i++) {
+        ll den = (1 - invPow2[i] + MOD) % MOD;
+        invDen[i] = modpow(den, MOD - 2);
+    }
+
+    vector<ll> prev(1, 1);
+    for (int m = 2; m <= n; m++) {
+        int v = (int)((k - 1) % m);
+        int s = (int)(k % m);
+        vector<int> f(m);
+        for (int r = 0; r < m; r++) {
+            int x = r - s;
+            if (x < 0) x += m;
+            f[r] = x;
         }
-        vector<long long> g(i,0);
-        vector<char> vis(i,0);
-        for(int s=0;s<i;s++){
-            if(vis[s]) continue;
-            vector<int> cyc;
-            int x=s;
-            while(!vis[x]){vis[x]=1;cyc.push_back(x);x=((x-r)%i+i)%i;}
-            int L=cyc.size();
-            vector<long long> cc(L);
-            for(int t=0;t<L;t++) cc[t]=c[cyc[t]];
-            long long alL=pw(INV2,L);
-            long long invden=pw((1-alL+MOD)%MOD,MOD-2);
-            long long alLm1=pw(INV2,L-1);
-            long long S=0, powal=1;
-            for(int u=0;u<L;u++){S=(S+powal*cc[u])%MOD;powal=powal*INV2%MOD;}
-            for(int t=0;t<L;t++){
-                g[cyc[t]]=S*invden%MOD;
-                long long nS=(S-cc[t]+MOD)%MOD*INVINV2%MOD;
-                nS=(nS+alLm1*cc[(t+1)%L])%MOD;
-                S=nS;
+        vector<ll> c(m, 0);
+        for (int r = 0; r < m; r++) {
+            if (r == v) c[r] = 0;
+            else c[r] = prev[f[r]] * INV2 % MOD;
+        }
+        vector<ll> cur(m, 0);
+        vector<char> vis(m, 0);
+        vector<int> cyc;
+        for (int st = 0; st < m; st++) {
+            if (vis[st]) continue;
+            cyc.clear();
+            int x = st;
+            while (!vis[x]) {
+                vis[x] = 1;
+                cyc.push_back(x);
+                x = f[x];
+            }
+            int L = (int)cyc.size();
+            ll S = 0;
+            for (int t = 0; t < L; t++) {
+                S = (S + c[cyc[t]] * invPow2[t]) % MOD;
+            }
+            ll g0 = S * invDen[L] % MOD;
+            cur[cyc[0]] = g0;
+            ll gcur = g0;
+            for (int t = 0; t + 1 < L; t++) {
+                ll nxt = (gcur - c[cyc[t]] + MOD) % MOD * 2 % MOD;
+                cur[cyc[t + 1]] = nxt;
+                gcur = nxt;
             }
         }
-        dp.swap(g);
+        prev.swap(cur);
     }
-    cout<<dp[0]<<"\n";
+    cout << prev[0] << "\n";
     return 0;
 }
-// Time: O(n^2 log n), Memory: O(n)
