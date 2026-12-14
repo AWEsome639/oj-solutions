@@ -10,8 +10,8 @@ vector<vector<Edge> > g;
 vector<int> level, iter;
 
 void addEdge(int u, int v, double c) {
-    g[u].push_back((Edge){v, (int)g[v].size(), c});
-    g[v].push_back((Edge){u, (int)g[u].size() - 1, 0.0});
+    g[u].push_back(Edge{v, (int)g[v].size(), c});
+    g[v].push_back(Edge{u, (int)g[u].size() - 1, 0.0});
 }
 
 bool bfs(int s, int t) {

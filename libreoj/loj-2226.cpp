@@ -71,7 +71,7 @@ int main() {
     MCMF mcmf(TT + 1);
     mcmf.addEdge(S, 1, INF, 0);
     for (int i = 1; i <= N; ++i)
-        if (outdeg[i] == 0) mcmf.addEdge(i, T, INF, 0);
+        mcmf.addEdge(i, T, INF, 0);   // a session may end at ANY node (statement: may quit at any time)
     mcmf.addEdge(T, S, INF, 0);
 
     vector<long long> bal(N + 1, 0);
