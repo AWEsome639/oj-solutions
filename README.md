@@ -25,10 +25,11 @@
 ## 目录约定
 
 ```
-libreoj/     loj-<displayId>.cpp       + loj-<displayId>_statement.md
-hydro/       hydro-bzoj-P<题号>.cpp    + _公告_<agent>-P<题号>.md（选题公告）
+libreoj/     loj-<displayId>.cpp       + loj<displayId>_statement.md（题面/验证记录，393 份）
+hydro/       hydro-bzoj-P<题号>.cpp 为主，另有 hydro-luogu-P<题号> / luogu-P<题号> /
+             hydro-<id> / hydro-P<题号> 等历史前缀（按题源区分，同号不同题不撞车）
 luogu/       P<题号>.cpp
-uoj/         uoj-<id>.cpp
+uoj/         uoj-<id>.cpp（同题多版本以 b/c/d… 后缀区分）
 vijos/       vijos-<id>.cpp
 <站>/_archive/   同题的历史版本与实验稿（不进正式目录）
 ```
@@ -36,7 +37,7 @@ vijos/       vijos-<id>.cpp
 **命名要点**
 
 - **LibreOJ 用 displayId**（URL 里那个），不是内部 id —— 全站有 2206 道两者不同，用错会 404。
-- **Hydro 用 `hydro-bzoj-P<题号>`**，因为 BZOJ 与洛谷大量同号不同题，光看编号会撞车。
+- **Hydro 前缀标题源**（`hydro-bzoj-P<题号>` 为主，洛谷源用 `hydro-luogu-P<题号>`/`luogu-P<题号>`），因为 BZOJ 与洛谷大量同号不同题，光看编号会撞车。
 - **一个题号只留一个正式文件**；多版本、55 分基线、实验稿一律进 `_archive/`。
 
 ## 统计口径
