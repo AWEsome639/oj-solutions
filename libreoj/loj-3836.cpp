@@ -1,25 +1,33 @@
 #include <bits/stdc++.h>
 using namespace std;
-int main(){
-    ios::sync_with_stdio(false); cin.tie(nullptr);
-    long long n; cin>>n;
-    long long ans=0;
-    for(long long d=1;d*d<=n;d++){
-        if(n%d!=0) continue;
-        long long ds[2]={d,n/d};
-        for(int e=0;e<2;e++){
-            long long D=ds[e];
-            long long t=D-1;
-            for(long long p=2;p<=t/p;p++){
-                if(t%p==0){
-                    if(p>=2 && t/p>=3) ans++;
-                    long long q=t/p;
-                    if(q!=p && q>=2 && t/q>=3) ans++;
+
+int main() {
+    long long n;
+    if (scanf("%lld", &n) != 1) return 0;
+    long long ans = 0;
+    for (long long a = 1; a * a <= n; a++) {
+        if (n % a != 0) continue;
+        long long b = n / a;
+        // count D in {a, n/a} with D>=2
+        long long Ds[2];
+        int cntD = 0;
+        if (a >= 2) Ds[cntD++] = a;
+        if (b != a) Ds[cntD++] = b;
+        for (int t = 0; t < cntD; t++) {
+            long long D = Ds[t];
+            long long u = D - 1; // u = m*q, m>=2, q>=3
+            if (u < 6) continue;
+            for (long long m = 2; m * m <= u; m++) {
+                if (u % m != 0) continue;
+                long long q = u / m;
+                if (q >= 3) ans++;      // (m, q)
+                if (q != m) {
+                    // (q, m) needs q>=2 and u/q=m>=3
+                    if (m >= 3) ans++;
                 }
             }
         }
     }
-    cout<<ans<<"\n";
+    printf("%lld\n", ans);
     return 0;
 }
-// Time: O(sqrt n), Memory: O(1)

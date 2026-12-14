@@ -21,7 +21,6 @@ void unite(int u, int v, int rel) {
     parity[ru] = parity[u] ^ parity[v] ^ rel;
 }
 
-long long fact[MOD], invFact[MOD];
 
 long long modPow(long long a, long long e) {
     long long r = 1;
@@ -33,14 +32,28 @@ long long modPow(long long a, long long e) {
     return r;
 }
 
+static char ibuf[1 << 20];
+static int ipos = 0, ilen = 0;
+static int readInt() {
+    if (ipos >= ilen) { ilen = (int)fread(ibuf, 1, sizeof(ibuf), stdin); ipos = 0; if (ilen <= 0) return 0; }
+    int c = ibuf[ipos++];
+    while (c <= ' ' && ipos < ilen) c = ibuf[ipos++];
+    int x = 0;
+    while (c >= '0' && c <= '9') {
+        x = x * 10 + (c - '0');
+        if (ipos >= ilen) { ilen = (int)fread(ibuf, 1, sizeof(ibuf), stdin); ipos = 0; if (ilen <= 0) return x; }
+        c = ibuf[ipos++];
+    }
+    return x;
+}
+
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-    int N, K;
-    cin >> N >> K;
+    int N = readInt(), K = readInt();
+    if (N <= 0) return 0;
     int L = N - K + 1;
-    vector<int> s(L + 1);
-    for (int i = 1; i <= L; i++) cin >> s[i];
+    static vector<int> s;
+    s.assign(L + 1, 0);
+    for (int i = 1; i <= L; i++) s[i] = readInt();
 
     for (int i = 1; i <= N; i++) {
         parent[i] = i;
@@ -85,7 +98,7 @@ int main() {
         seen[r] = 1;
         if (forced[r] == -1) freeComp++;
     }
-    for (int i = 1; i <= N; i++) {
+    for (int i = 1; i <= K; i++) {
         int r = find(i);
         if (forced[r] != -1) {
             int bit = forced[r] ^ parity[i];
@@ -100,12 +113,14 @@ int main() {
         return 0;
     }
 
-    fact[0] = 1;
-    for (int i = 1; i < MOD; i++) fact[i] = fact[i - 1] * i % MOD;
-    invFact[MOD - 1] = modPow(fact[MOD - 1], MOD - 2);
-    for (int i = MOD - 2; i >= 0; i--) invFact[i] = invFact[i + 1] * (i + 1) % MOD;
-
-    long long ans = fact[freeComp] * invFact[need] % MOD * invFact[freeComp - need] % MOD;
+    int kk = need;
+    if (freeComp - kk < kk) kk = freeComp - kk;
+    long long num = 1, den = 1;
+    for (int i = 1; i <= kk; i++) {
+        num = num * (long long)(freeComp - kk + i) % MOD;
+        den = den * i % MOD;
+    }
+    long long ans = num * modPow(den, MOD - 2) % MOD;
     cout << ans << "\n";
     return 0;
 }

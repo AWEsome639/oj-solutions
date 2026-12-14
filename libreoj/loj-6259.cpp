@@ -20,6 +20,7 @@ void dfs(int x, int y, int mark) {
         return;
     }
     vis[x][y] = mark;
+    if (uid[x][y]) return; // arrow undecided: chain terminates here
     int nx = x + dx[dir[x][y]];
     int ny = y + dy[dir[x][y]];
     dfs(nx, ny, mark);

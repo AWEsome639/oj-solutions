@@ -1,117 +1,104 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+static int n;
+static vector<int> head, nxt, to;
+static int ec = 0;
+static void addEdge(int u, int v) {
+    to[ec] = v; nxt[ec] = head[u]; head[u] = ec++;
+}
+
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-
-    int n;
-    cin >> n;
-    vector<vector<int>> adj(n + 1);
+    if (scanf("%d", &n) != 1) return 0;
+    head.assign(n + 1, -1);
+    to.resize(2 * (n - 1) + 2);
+    nxt.resize(2 * (n - 1) + 2);
     for (int i = 1; i < n; ++i) {
-        int u, v;
-        cin >> u >> v;
-        adj[u].push_back(v);
-        adj[v].push_back(u);
+        int u, v; scanf("%d %d", &u, &v);
+        addEdge(u, v); addEdge(v, u);
     }
-
-    // First rooting at 1 to compute subtree sizes and locate centroid
-    vector<int> parent(n + 1, 0), sz(n + 1, 0), order;
-    order.reserve(n);
-    vector<int> stk;
-    stk.push_back(1);
-    parent[1] = -1;
-    while (!stk.empty()) {
-        int u = stk.back();
-        stk.pop_back();
-        order.push_back(u);
-        for (int v : adj[u]) {
-            if (v == parent[u]) continue;
-            parent[v] = u;
-            stk.push_back(v);
+    vector<int> par(n + 1, 0), order; order.reserve(n);
+    vector<int> st; st.reserve(n);
+    st.push_back(1); par[1] = -1;
+    while (!st.empty()) {
+        int u = st.back(); st.pop_back(); order.push_back(u);
+        for (int e = head[u]; e != -1; e = nxt[e]) {
+            int v = to[e]; if (v == par[u]) continue;
+            par[v] = u; st.push_back(v);
         }
     }
+    vector<int> sz(n + 1, 1);
     for (int i = n - 1; i >= 0; --i) {
         int u = order[i];
-        sz[u] = 1;
-        for (int v : adj[u]) if (v != parent[u]) sz[u] += sz[v];
+        if (par[u] > 0) sz[par[u]] += sz[u];
     }
-
-    int lim = n / 2;
-    int centroid = 1;
-    int best = n + 1;
+    int rt = 1, best = n + 1;
     for (int u = 1; u <= n; ++u) {
         int mx = n - sz[u];
-        for (int v : adj[u]) if (v != parent[u]) mx = max(mx, sz[v]);
-        if (mx < best) { best = mx; centroid = u; }
+        for (int e = head[u]; e != -1; e = nxt[e]) {
+            int v = to[e]; if (v == par[u]) continue;
+            if (sz[v] > mx) mx = sz[v];
+        }
+        if (mx < best) { best = mx; rt = u; }
     }
-
-    // Re-root at centroid
-    vector<int> par(n + 1, 0), branch(n + 1, 0), sz2(n + 1, 0), ord2;
-    ord2.reserve(n);
-    queue<int> q;
-    q.push(centroid);
-    par[centroid] = -1;
-    while (!q.empty()) {
-        int u = q.front(); q.pop();
-        ord2.push_back(u);
-        for (int v : adj[u]) {
-            if (v == par[u]) continue;
-            par[v] = u;
-            branch[v] = (u == centroid ? v : branch[u]);
-            q.push(v);
+    // re-root at rt
+    vector<int> par2(n + 1, 0), ord2; ord2.reserve(n);
+    par2[rt] = -1;
+    st.clear(); st.push_back(rt);
+    while (!st.empty()) {
+        int u = st.back(); st.pop_back(); ord2.push_back(u);
+        for (int e = head[u]; e != -1; e = nxt[e]) {
+            int v = to[e]; if (v == par2[u]) continue;
+            par2[v] = u; st.push_back(v);
         }
     }
+    vector<int> sz2(n + 1, 1);
     for (int i = n - 1; i >= 0; --i) {
         int u = ord2[i];
-        sz2[u] = 1;
-        for (int v : adj[u]) if (v != par[u]) sz2[u] += sz2[v];
+        if (par2[u] > 0) sz2[par2[u]] += sz2[u];
     }
-
-    // Centroid direct child subtrees, sorted descending by size
-    vector<int> A;
-    vector<int> branchNode;
-    for (int v : adj[centroid]) {
-        A.push_back(sz2[v]);
-        branchNode.push_back(v);
+    vector<int> branch(n + 1, 0);
+    for (size_t i = 0; i < ord2.size(); ++i) {
+        int u = ord2[i];
+        if (u == rt) branch[u] = 0;
+        else if (par2[u] == rt) branch[u] = u;
+        else branch[u] = branch[par2[u]];
     }
-    int d = A.size();
-    vector<int> idx(d);
-    iota(idx.begin(), idx.end(), 0);
-    sort(idx.begin(), idx.end(), [&](int x, int y) { return A[x] > A[y]; });
-
-    vector<long long> Pre(d + 1, 0);
-    vector<int> sortedSize(d), posOfBranch(n + 1, -1);
-    for (int k = 0; k < d; ++k) {
-        int b = idx[k];
-        sortedSize[k] = A[b];
-        Pre[k + 1] = Pre[k] + sortedSize[k];
-        posOfBranch[branchNode[b]] = k;
+    vector<int> ch;
+    for (int e = head[rt]; e != -1; e = nxt[e]) ch.push_back(to[e]);
+    sort(ch.begin(), ch.end(), [&](int a, int b) { return sz2[a] > sz2[b]; });
+    int limit = n / 2;
+    int target = n - limit;
+    int x = 0; long long sum_x = 0;
+    vector<char> inS(n + 1, 0);
+    while (x < (int)ch.size() && sum_x < target) {
+        sum_x += sz2[ch[x]];
+        inS[ch[x]] = 1;
+        x++;
     }
-
-    auto topSum = [&](int k, int excl) -> long long {
-        if (k == 0) return 0;
-        if (excl >= k) return Pre[k];
-        return Pre[k + 1] - sortedSize[excl];
-    };
-
     vector<int> ans(n + 1, 0);
-    for (int x = 1; x <= n; ++x) {
-        if (x == centroid) { ans[x] = 0; continue; }
-        long long P = n - sz2[x];
-        if (P <= lim) { ans[x] = 0; continue; }
-        long long rem = P - lim;
-        int excl = posOfBranch[branch[x]];
-        int lo = 0, hi = d - 1, res = d - 1;
-        while (lo <= hi) {
-            int mid = (lo + hi) / 2;
-            if (topSum(mid, excl) >= rem) { res = mid; hi = mid - 1; }
-            else lo = mid + 1;
+    int min_cut_sz = (x > 0 ? sz2[ch[x - 1]] : 0);
+    for (int i = 1; i <= n; ++i) {
+        if (i == rt) { ans[i] = 0; continue; }
+        if (x == 0) { ans[i] = 0; continue; }
+        int b = branch[i];
+        long long base = n - sum_x - sz2[i];
+        if (inS[b]) {
+            if (base + sz2[b] <= limit) ans[i] = x - 1; else ans[i] = x;
+        } else {
+            if (base + min_cut_sz <= limit) ans[i] = x - 1; else ans[i] = x;
         }
-        ans[x] = res;
     }
-
-    for (int i = 1; i <= n; ++i) cout << ans[i] << '\n';
+    // fast output
+    string out;
+    out.reserve((size_t)n * 3);
+    for (int i = 1; i <= n; ++i) {
+        char buf[16]; int len = 0; int v = ans[i];
+        if (v == 0) buf[len++] = '0';
+        while (v > 0) { buf[len++] = char('0' + v % 10); v /= 10; }
+        for (int k = len - 1; k >= 0; k--) out.push_back(buf[k]);
+        out.push_back('\n');
+    }
+    fwrite(out.data(), 1, out.size(), stdout);
     return 0;
 }
-// Time: O(n log n), Memory: O(n)
