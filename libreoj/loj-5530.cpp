@@ -1,55 +1,51 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-int main(){
-    ios::sync_with_stdio(false); cin.tie(nullptr);
-    int n; cin>>n;
-    vector<int> col(n+1);
-    for(int i=1;i<=n;i++) cin>>col[i];
-    vector<vector<int>> g(n+1);
-    for(int i=1;i<n;i++){
-        int u,v; cin>>u>>v;
-        g[u].push_back(v); g[v].push_back(u);
+int main() {
+    int n;
+    if (scanf("%d", &n) != 1) return 0;
+    vector<int> col(n + 1);
+    for (int i = 1; i <= n; ++i) scanf("%d", &col[i]);
+    vector<int> head(n + 1, -1), nxt(2 * (n - 1) + 5), to(2 * (n - 1) + 5);
+    int ec = 0;
+    for (int i = 1; i < n; ++i) {
+        int u, v; scanf("%d %d", &u, &v);
+        to[ec] = v; nxt[ec] = head[u]; head[u] = ec++;
+        to[ec] = u; nxt[ec] = head[v]; head[v] = ec++;
     }
-    vector<int> par(n+1,0), order;
-    vector<bool> vis(n+1,false);
-    stack<int> st; st.push(1); vis[1]=true;
-    while(!st.empty()){
-        int u=st.top(); st.pop();
-        order.push_back(u);
-        for(int v:g[u]) if(!vis[v]){ vis[v]=true; par[v]=u; st.push(v); }
+    vector<int> dis(n + 1), q(n + 1);
+    auto farthest = [&](int s, int banned) -> pair<int, int> {
+        for (int i = 1; i <= n; ++i) dis[i] = -1;
+        int qh = 0, qt = 0;
+        q[qt++] = s;
+        dis[s] = 0;
+        while (qh < qt) {
+            int u = q[qh++];
+            for (int e = head[u]; e != -1; e = nxt[e]) {
+                int v = to[e];
+                if (dis[v] == -1) {
+                    dis[v] = dis[u] + 1;
+                    q[qt++] = v;
+                }
+            }
+        }
+        int best = s, bd = 0;
+        for (int i = 1; i <= n; ++i) {
+            if (banned != -1 && col[i] == banned) continue;
+            if (dis[i] > bd) { bd = dis[i]; best = i; }
+        }
+        return make_pair(best, bd);
+    };
+    pair<int, int> p = farthest(1, -1);
+    int s = p.first;
+    p = farthest(s, -1);
+    int u = p.first, d = p.second;
+    if (col[u] != col[s]) {
+        printf("%d\n", d);
+    } else {
+        int d1 = farthest(s, col[s]).second;
+        int d2 = farthest(u, col[u]).second;
+        printf("%d\n", max(d1, d2));
     }
-    vector<vector<pair<int,int>>> best(n+1);
-    int ans=0;
-    for(int idx=n-1;idx>=0;idx--){
-        int u=order[idx];
-        vector<pair<int,int>> cand;
-        cand.push_back({0,col[u]});
-        for(int v:g[u]) if(v!=par[u]){
-            for(auto &pr:best[v]) cand.push_back({pr.first+1, pr.second});
-        }
-        sort(cand.begin(),cand.end(),[](const pair<int,int>&a,const pair<int,int>&b){
-            return a.first>b.first;
-        });
-        // best pair with different colors
-        int c1=-1,c2=-1,d1=0,d2=0;
-        for(auto &pr:cand){
-            if(c1==-1){ d1=pr.first; c1=pr.second; }
-            else if(pr.second!=c1){ d2=pr.first; c2=pr.second; break; }
-        }
-        if(c2!=-1) ans=max(ans,d1+d2);
-        // top 3 distinct colors
-        vector<pair<int,int>> bu;
-        vector<int> seen;
-        for(auto &pr:cand){
-            bool found=false;
-            for(int c:seen) if(c==pr.second){ found=true; break; }
-            if(!found){ seen.push_back(pr.second); bu.push_back(pr); }
-            if((int)bu.size()>=3) break;
-        }
-        best[u]=bu;
-    }
-    cout<<ans<<"\n";
     return 0;
 }
-// Time: O(n log n), Memory: O(n)
