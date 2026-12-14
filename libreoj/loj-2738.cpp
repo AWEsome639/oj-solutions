@@ -23,15 +23,18 @@ int main(){
     }
     const int INF=1e9;
     vector<vector<int>> dist(R+1,vector<int>(C+1,INF));
-    priority_queue<pair<int,pair<int,int>>, vector<pair<int,pair<int,int>>>, greater<>> pq;
+    priority_queue<pair<int,pair<int,int>>, vector<pair<int,pair<int,int>>>, greater<pair<int,pair<int,int>>>> pq;
     dist[r1][c1]=0; pq.push({0,{r1,c1}});
     int dx[4]={-1,1,0,0}, dy[4]={0,0,-1,1};
     while(!pq.empty()){
-        auto [d,pt]=pq.top();pq.pop();
+        pair<int,pair<int,int> > top=pq.top();pq.pop();
+        int d=top.first;
+        pair<int,int> pt=top.second;
         int r=pt.first,c=pt.second;
         if(d!=dist[r][c]) continue;
         if(r==r2&&c==c2) break;
-        int t[4][2]={{rowL[r][c],c},{rowR[r][c],c},{colU[r][c],c},{colD[r][c],c}};
+        // the original wrote (rowL[r][c], c) for horizontal slides: a column used as a row.
+        int t[4][2]={{r,rowL[r][c]},{r,rowR[r][c]},{colU[r][c],c},{colD[r][c],c}};
         for(int i=0;i<4;i++){
             int nr=t[i][0],nc=t[i][1];
             if(nr<1||nr>R||nc<1||nc>C||g[nr][nc]=='#') continue;

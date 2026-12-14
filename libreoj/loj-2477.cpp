@@ -12,8 +12,8 @@ struct E { int to, next, w; } e[M << 1];
 queue<int> q;
 
 void add(int x, int y, int z) {
-    e[++cnt] = (E){y, head[x], z}; head[x] = cnt;
-    e[++cnt] = (E){x, head[y], 0}; head[y] = cnt;
+    e[++cnt] = E{y, head[x], z}; head[x] = cnt;
+    e[++cnt] = E{x, head[y], 0}; head[y] = cnt;
 }
 
 bool bfs() {

@@ -27,10 +27,10 @@ struct Cmp{
         while(lo<=hi){
             int mid=(lo+hi)/2;
             if(mid==0){ans=0;lo=mid+1;continue;}
-            long long x1=h1[i][pos[i]+mid]-h1[i][pos[i]]*pw1[mid]%MOD1;
-            long long y1=h1[j][pos[j]+mid]-h1[j][pos[j]]*pw1[mid]%MOD1;
-            long long x2=h2[i][pos[i]+mid]-h2[i][pos[i]]*pw2[mid]%MOD2;
-            long long y2=h2[j][pos[j]+mid]-h2[j][pos[j]]*pw2[mid]%MOD2;
+            long long x1=((h1[i][pos[i]+mid]-h1[i][pos[i]]*pw1[mid])%MOD1+MOD1)%MOD1;
+            long long y1=((h1[j][pos[j]+mid]-h1[j][pos[j]]*pw1[mid])%MOD1+MOD1)%MOD1;
+            long long x2=((h2[i][pos[i]+mid]-h2[i][pos[i]]*pw2[mid])%MOD2+MOD2)%MOD2;
+            long long y2=((h2[j][pos[j]+mid]-h2[j][pos[j]]*pw2[mid])%MOD2+MOD2)%MOD2;
             if(x1==y1&&x2==y2){ans=mid;lo=mid+1;} else hi=mid-1;
         }
         return ans;
@@ -40,15 +40,17 @@ struct Cmp{
         int li=(int)a[i].size()-pos[i];
         int lj=(int)a[j].size()-pos[j];
         int l=lcp(i,j);
+        // exhausted = +inf: the not-yet-exhausted one is better (counterexample A=[3], B=[3,3,2,2])
         if(l==li&&l==lj) return false;
-        if(l==li) return false;
-        if(l==lj) return true;
+        if(l==li) return true;
+        if(l==lj) return false;
         return a[i][pos[i]+l] > a[j][pos[j]+l];
     }
 };
 
 int main(){
     N=readInt();
+    if(N<=0) return 0;              // EOF / empty input guard
     int maxL=1005;
     pw1.resize(maxL+1); pw2.resize(maxL+1);
     pw1[0]=pw2[0]=1;

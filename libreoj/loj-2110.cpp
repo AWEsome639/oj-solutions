@@ -61,7 +61,7 @@ int main() {
                 }
             }
         }
-        priority_queue<pair<long long, int>, vector<pair<long long, int>>, greater<>> pq;
+        priority_queue<pair<long long, int>, vector<pair<long long, int>>, greater<pair<int,int>>> pq;
         for (int v = 1; v <= n; ++v) {
             if (f[mask][v] < INF) pq.push({f[mask][v], v});
         }

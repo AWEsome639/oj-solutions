@@ -22,7 +22,7 @@ void pushdown(int k) {
     T[k].f = 0;
 }
 void Build(int k, int ll, int rr) {
-    T[k] = (Node){ll, rr, 0, 0};
+    T[k] = Node{ll, rr, 0, 0};
     if (ll == rr) { T[k].mn = ll; return; }
     int mid = (ll + rr) >> 1;
     Build(ls, ll, mid); Build(rs, mid + 1, rr);
@@ -44,7 +44,7 @@ int Query(int k, int sz) {
 }
 
 int main() {
-    scanf("%d %lf", &N, &K);
+    if (scanf("%d %lf", &N, &K) != 2 || N < 1) return 0;   // EOF / empty input guard
     for (int i = 1; i <= N; ++i) {
         a[i] = 0;
         scanf("%d", &a[i]);
