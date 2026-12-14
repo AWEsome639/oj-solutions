@@ -1,24 +1,53 @@
 #include <bits/stdc++.h>
 using namespace std;
-int main(){
-    int T; scanf("%d",&T);
-    const double PI=acos(-1.0);
-    while(T--){
-        int a,b; scanf("%d %d",&a,&b);
-        vector<pair<double,double>> cut;
-        if(a<b) cut.push_back({(double)a,(double)b});
-        else { cut.push_back({(double)a,360.0}); cut.push_back({0.0,(double)b}); }
-        vector<pair<double,double>> front={{270.0,360.0},{0.0,90.0}};
-        double ans=0;
-        for(auto c:cut){
-            for(auto f:front){
-                double l=max(c.first,f.first), r=min(c.second,f.second);
-                if(l<r) ans += sin(r*PI/180.0)-sin(l*PI/180.0);
-            }
+// LOJ 6286 幽幽子吃西瓜
+//
+// Top view: the cut removes the pie slice (wedge) between the two vertical
+// half-planes at polar angles a and b; the rest of the sphere is what Yuyuko
+// sees.  She looks along the polar axis (angle 0) at right angles, so the front
+// view is the parallel projection onto a plane through the vertical axis.
+// Only the two flat cut faces are red.  A face point p with polar angle th is
+// seen iff no material lies in front of it; folding the two faces together the
+// picture reduces to a one-dimensional angular problem on the "visible" arcs
+//   (0,90)   -- the half of the projection that shows the face at angle b,
+//   (180,360)-- the half that shows the face at angle a,
+// where a band (lo,hi) of a face with outward tilt |sin| contributes
+//   (pi R^2/2) * (sin hi - sin lo)  to the red area,
+// and a full half of the silhouette contributes (pi R^2/2)*sin 90.
+// Both sides are accumulated in the same units, and the answer is red/total.
+//
+// The four cases below are the position of the wedge with respect to the two
+// coordinate half-planes; "f" handles the half that lies in (0,180) after the
+// wedge is reflected (b -> 180-b etc.), so only sines of 0..180 are needed.
+static double S(int x) { return sin((double)x * (3.14159265358979323846 / 180.0)); }
+static double tot, red;
+static void f(int a, int b) {           // a <= b is the reflected wedge end
+    if (a <= b) {
+        tot += S(min(max(a, 180 - b), 90));
+        if (a < 180 - b) red += S(b) - S(a);
+    } else {
+        tot += S(min(min(a, 180 - b), 90));
+        red += S(b);
+    }
+}
+int main() {
+    int T;
+    if (scanf("%d", &T) != 1) return 0;
+    for (int t = 0; t < T; t++) {
+        int a, b;
+        if (scanf("%d %d", &a, &b) != 2) break;
+        tot = red = 0.0;
+        if (a < b) {
+            if (a < 180 && b < 180)            { f(a, b); tot += 1.0; }
+            else if (a < 180 && b >= 180)      { f(a, 180); f(360 - b, 180); }
+            else if (a >= 180 && b >= 180)     { f(360 - b, 360 - a); tot += 1.0; }
+        } else {
+            if (a < 180 && b < 180)            f(a, b);
+            if (a >= 180 && b < 180)           { f(0, b); f(0, 360 - a); }
+            else if (a >= 180 && b >= 180)     f(360 - b, 360 - a);
         }
-        double pct=ans/2*100.0;
+        double pct = red * 100.0 / tot;
         printf("%.1f%%\n", pct);
     }
     return 0;
 }
-// Time: O(T), Memory: O(1)
