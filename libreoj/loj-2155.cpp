@@ -1,108 +1,70 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-int n;
-vector<vector<int>> g;
-vector<int> dfn, low, comp, stk;
-vector<char> ins;
-int timer = 0, scc = 0;
-
-void tarjan(int u) {
-    dfn[u] = low[u] = ++timer;
-    stk.push_back(u);
-    ins[u] = 1;
-    for (int v : g[u]) {
-        if (!dfn[v]) {
-            tarjan(v);
-            low[u] = min(low[u], low[v]);
-        } else if (ins[v]) {
-            low[u] = min(low[u], dfn[v]);
+int main(){
+    int n;
+    if(scanf("%d",&n)!=1) return 0;
+    int W=(n+64)/64;
+    vector<unsigned long long> bits((size_t)(n+1)*W, 0);
+    vector<int> deg(n+1,0);
+    for(int i=1;i<=n;i++){
+        int k; scanf("%d",&k);
+        deg[i]=k;
+        for(int t=0;t<k;t++){
+            int j; scanf("%d",&j);
+            bits[(size_t)i*W + (j>>6)] |= 1ULL << (j&63);
         }
     }
-    if (low[u] == dfn[u]) {
-        ++scc;
-        while (true) {
-            int x = stk.back(); stk.pop_back();
-            ins[x] = 0;
-            comp[x] = scc;
-            if (x == u) break;
-        }
+    auto isAdj=[&](int u,int v)->int{
+        return (int)((bits[(size_t)u*W + (v>>6)] >> (v&63)) & 1ULL);
+    };
+    vector<int> ord(n);
+    for(int i=0;i<n;i++) ord[i]=i+1;
+    sort(ord.begin(), ord.end(), [&](int a,int b){
+        if(deg[a]!=deg[b]) return deg[a]>deg[b];
+        return a<b;
+    });
+    int m=0;
+    for(int i=1;i<=n;i++){
+        if(deg[ord[i-1]] >= i-1) m=i;
     }
-}
-
-int main() {
-    scanf("%d", &n);
-    vector<bitset<5005>> know(n + 1);
-    for (int i = 1; i <= n; i++) {
-        int k; scanf("%d", &k);
-        while (k--) {
-            int j; scanf("%d", &j);
-            know[i][j] = 1;
-        }
+    long long sumFirst=0, sumRest=0;
+    for(int i=0;i<m;i++) sumFirst += deg[ord[i]];
+    for(int i=m;i<n;i++) sumRest += deg[ord[i]];
+    if(sumFirst != 1LL*m*(m-1) + sumRest){
+        printf("0\n");
+        return 0;
     }
-    int N = 2 * n;
-    g.assign(N + 1, {});
-    for (int i = 1; i <= n; i++) {
-        for (int j = i + 1; j <= n; j++) {
-            if (know[i][j]) {
-                // x_i or x_j: not both conspirator
-                g[i + n].push_back(j);
-                g[j + n].push_back(i);
-            } else {
-                // not both logistics
-                g[i].push_back(j + n);
-                g[j].push_back(i + n);
-            }
-        }
+    vector<int> K(ord.begin(), ord.begin()+m);
+    vector<int> S(ord.begin()+m, ord.end());
+    int ksz=(int)K.size(), ssz=(int)S.size();
+    vector<int> degS(ksz,0), degK(ssz,0);
+    for(int i=0;i<ksz;i++){
+        int u=K[i]; int c=0;
+        for(int j=0;j<ssz;j++) c += isAdj(u,S[j]);
+        degS[i]=c;
     }
-    dfn.assign(N + 1, 0);
-    low.assign(N + 1, 0);
-    comp.assign(N + 1, 0);
-    ins.assign(N + 1, 0);
-    for (int i = 1; i <= N; i++) {
-        if (!dfn[i]) tarjan(i);
+    for(int j=0;j<ssz;j++){
+        int v=S[j]; int c=0;
+        for(int i=0;i<ksz;i++) c += isAdj(v,K[i]);
+        degK[j]=c;
     }
-    vector<char> logi(n + 1); // true: logistics, false: conspirator
-    bool ok = true;
-    for (int i = 1; i <= n; i++) {
-        if (comp[i] == comp[i + n]) { ok = false; break; }
-        logi[i] = comp[i] < comp[i + n];
+    long long ans=0;
+    if(ksz>0 && ssz>0) ans++;
+    if(ksz>=2){
+        for(int i=0;i<ksz;i++) if(degS[i]==0) ans++;
     }
-    if (!ok) { printf("0\n"); return 0; }
-
-    int cntL = 0, cntC = 0;
-    for (int i = 1; i <= n; i++) {
-        if (logi[i]) cntL++; else cntC++;
+    if(ssz>=2){
+        for(int j=0;j<ssz;j++) if(degK[j]==ksz) ans++;
     }
-    vector<int> num(n + 1, 0);
-    vector<int> conflict(n + 1, 0);
-    for (int i = 1; i <= n; i++) {
-        for (int j = 1; j <= n; j++) {
-            if (i == j) continue;
-            if (logi[i] && !logi[j]) {
-                if (know[i][j]) { num[i]++; conflict[i] = j; }
-            } else if (!logi[i] && logi[j]) {
-                if (!know[i][j]) { num[i]++; conflict[i] = j; }
-            }
-        }
-    }
-    int c0 = 0, i0 = 0;
-    for (int i = 1; i <= n; i++) {
-        if (num[i] == 0) {
-            if (logi[i]) c0++; else i0++;
-        }
-    }
-    long long ans = 1; // original partition
-    if (cntL > 1) ans += c0;
-    if (cntC > 1) ans += i0;
-    ans += 1LL * c0 * i0;
-    for (int i = 1; i <= n; i++) {
-        if (num[i] == 1) {
-            int j = conflict[i];
-            if (num[j] == 0) ans++;
+    for(int i=0;i<ksz;i++){
+        int u=K[i];
+        for(int j=0;j<ssz;j++){
+            int v=S[j];
+            int a=isAdj(u,v);
+            if(degS[i]-a==0 && degK[j]-a==ksz-1) ans++;
         }
     }
     printf("%lld\n", ans);
     return 0;
 }
-// Time: O(n^2), Memory: O(n^2)
