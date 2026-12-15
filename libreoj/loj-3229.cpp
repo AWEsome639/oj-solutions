@@ -7,6 +7,7 @@ const ll INF = (ll)4e18;
 int N, M;
 vector<vector<int>> g;
 vector<ll> D;
+vector<char> vis;
 
 struct DP {
     vector<ll> s0, s1, s2;
@@ -14,6 +15,7 @@ struct DP {
 };
 
 DP dfs(int u, int p) {
+    vis[u] = 1;
     DP cur;
     cur.s0.assign(2, INF);
     cur.s1.assign(2, INF);
@@ -50,32 +52,84 @@ DP dfs(int u, int p) {
     return cur;
 }
 
+struct FastScanner {
+    static const int BUFSIZE = 1 << 20;
+    char buf[BUFSIZE];
+    int idx = 0, size = 0;
+    inline char getChar() {
+        if (idx >= size) {
+            size = (int)fread(buf, 1, BUFSIZE, stdin);
+            idx = 0;
+            if (size == 0) return 0;
+        }
+        return buf[idx++];
+    }
+    template<class T>
+    bool readInt(T &out) {
+        char c;
+        do { c = getChar(); if (!c) return false; } while (c <= ' ');
+        bool neg = false;
+        if (c == '-') { neg = true; c = getChar(); }
+        T val = 0;
+        while (c >= '0' && c <= '9') { val = val * 10 + (c - '0'); c = getChar(); }
+        out = neg ? -val : val;
+        return true;
+    }
+};
+
 int main() {
-    ios::sync_with_stdio(false); cin.tie(nullptr);
-    cin >> N >> M;
+    FastScanner fs;
+    if (!fs.readInt(N)) return 0;
+    fs.readInt(M);
     D.assign(N + 1, 0);
     g.assign(N + 1, {});
-    for (int i = 1; i <= N; i++) cin >> D[i];
+    for (int i = 1; i <= N; i++) fs.readInt(D[i]);
     for (int i = 0; i < M; i++) {
-        int a, b; cin >> a >> b;
+        int a, b; fs.readInt(a); fs.readInt(b);
         g[a].push_back(b); g[b].push_back(a);
     }
-    DP root = dfs(1, 0);
-    vector<ll> best(N + 1, INF);
-    best[0] = 0;
-    for (int k = 1; k <= root.sz; k++) {
-        best[k] = min(root.s0[k], root.s2[k]);
+    // Forest may have several connected components: combine all of them,
+    // not only the component containing vertex 1.
+    vis.assign(N + 1, 0);
+    vector<ll> global(1, 0);
+    int gsz = 0;
+    for (int r = 1; r <= N; r++) {
+        if (vis[r]) continue;
+        DP root = dfs(r, 0);
+        vector<ll> comp(root.sz + 1, INF);
+        for (int k = 0; k <= root.sz; k++) {
+            comp[k] = min(root.s0[k], root.s2[k]);
+        }
+        vector<ll> ng(gsz + root.sz + 1, INF);
+        for (int a = 0; a <= gsz; a++) {
+            if (global[a] >= INF) continue;
+            for (int b = 0; b <= root.sz; b++) {
+                if (comp[b] >= INF) continue;
+                ng[a + b] = min(ng[a + b], global[a] + comp[b]);
+            }
+        }
+        global.swap(ng);
+        gsz += root.sz;
     }
-    int Q; cin >> Q;
+    vector<ll> best(N + 1, INF);
+    for (int k = 0; k <= gsz; k++) best[k] = global[k];
+    // answer(S) = max k such that some feasible count k' >= k has cost <= S
+    // => suffix minima makes the predicate monotone.
+    for (int k = N - 1; k >= 0; k--) best[k] = min(best[k], best[k + 1]);
+    int Q; fs.readInt(Q);
+    string out;
+    out.reserve((size_t)Q * 5);
     while (Q--) {
-        ll S; cin >> S;
+        ll S; fs.readInt(S);
         int lo = 0, hi = N;
         while (lo < hi) {
             int mid = (lo + hi + 1) / 2;
             if (best[mid] <= S) lo = mid; else hi = mid - 1;
         }
-        cout << lo << "\n";
+        out += to_string(lo);
+        out += '\n';
     }
+    fwrite(out.data(), 1, out.size(), stdout);
     return 0;
 }
 // Time: O(N^2 + Q log N), Memory: O(N^2)
