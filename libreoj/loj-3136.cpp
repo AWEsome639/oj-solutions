@@ -1,11 +1,9 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-const long long MOD = 1000000007;
+const int MOD = 1000000007;
 
-long long fact[605], invFact[605];
-
-long long power(long long a, long long b) {
+long long modpow(long long a, long long b) {
     long long r = 1;
     while (b) {
         if (b & 1) r = r * a % MOD;
@@ -15,53 +13,76 @@ long long power(long long a, long long b) {
     return r;
 }
 
-long long C(int x, int y) {
-    if (y < 0 || y > x) return 0;
-    return fact[x] * invFact[y] % MOD * invFact[x - y] % MOD;
-}
-
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
     int r, s, n;
-    cin >> r >> s >> n;
-    vector<vector<int> > a(r + 1, vector<int>(s + 1));
-    for (int i = 1; i <= r; ++i)
-        for (int j = 1; j <= s; ++j)
-            cin >> a[i][j];
-    fact[0] = 1;
-    for (int i = 1; i <= 600; ++i) fact[i] = fact[i - 1] * i % MOD;
-    invFact[600] = power(fact[600], MOD - 2);
-    for (int i = 599; i >= 0; --i) invFact[i] = invFact[i + 1] * (i + 1) % MOD;
+    if (scanf("%d %d %d", &r, &s, &n) != 3) return 0;
+    vector<int> a((size_t)r * s);
+    for (int i = 0; i < r; ++i)
+        for (int j = 0; j < s; ++j)
+            scanf("%d", &a[(size_t)i * s + j]);
 
-    vector<unordered_map<int, long long> > dp(s + 1);
-    for (int i = 1; i <= r; ++i) {
-        for (int j = 1; j <= s; ++j) {
-            unordered_map<int, long long> cur;
-            long long av = a[i][j];
-            if (i == 1 && j == 1) {
-                if (av < n) cur[(int)av] = 1;
-            } else {
-                for (unordered_map<int, long long>::iterator it = dp[j].begin(); it != dp[j].end(); ++it) {
-                    long long np = (long long)it->first * av;
-                    if (np < n) cur[(int)np] = (cur[(int)np] + it->second) % MOD;
+    if (n <= 1) {
+        int N = r + s - 2, K = r - 1;
+        vector<long long> fact(N + 1, 1);
+        for (int i = 1; i <= N; ++i) fact[i] = fact[i - 1] * i % MOD;
+        long long ans = fact[N] * modpow(fact[K], MOD - 2) % MOD * modpow(fact[N - K], MOD - 2) % MOD;
+        printf("%lld\n", ans);
+        return 0;
+    }
+
+    int w = n - 1;
+    // state 0: product >= n (quotient k = 0)
+    // state >=1: k = floor(w / product) > 0, product < n
+    vector<int> vals; // vals[state]
+    vals.push_back(0);
+    vector<int> g(w + 1, 0);
+    for (int i = 1; i <= w; ) {
+        int q = w / i;
+        vals.push_back(q);
+        g[q] = (int)vals.size() - 1;
+        i = w / q + 1;
+    }
+    int S = (int)vals.size();
+    vector<int> transMap(S);
+    for (int k = 0; k < S; ++k) transMap[k] = k; // placeholder unused
+
+    vector<int> dp((size_t)s * S, 0), ndp(S);
+
+    int firstVal = a[0];
+    int q0 = (firstVal <= w) ? w / firstVal : 0;
+    int st0 = (q0 == 0) ? 0 : g[q0];
+    dp[st0] = 1;
+
+    for (int i = 0; i < r; ++i) {
+        for (int j = 0; j < s; ++j) {
+            if (i == 0 && j == 0) continue;
+            int av = a[(size_t)i * s + j];
+            fill(ndp.begin(), ndp.end(), 0);
+            int *topPtr = &dp[(size_t)j * S];
+            int *leftPtr = (j > 0) ? &dp[(size_t)(j - 1) * S] : NULL;
+            if (av == 1) {
+                for (int k = 0; k < S; ++k) {
+                    int sum = topPtr[k];
+                    if (leftPtr && i > 0) { sum += leftPtr[k]; if (sum >= MOD) sum -= MOD; }
+                    else if (leftPtr && i == 0) { sum += leftPtr[k]; if (sum >= MOD) sum -= MOD; }
+                    ndp[k] = sum;
                 }
-                if (j > 1) {
-                    for (unordered_map<int, long long>::iterator it = dp[j - 1].begin(); it != dp[j - 1].end(); ++it) {
-                        long long np = (long long)it->first * av;
-                        if (np < n) cur[(int)np] = (cur[(int)np] + it->second) % MOD;
-                    }
+            } else {
+                for (int k = 0; k < S; ++k) {
+                    int sum = topPtr[k];
+                    if (leftPtr) { sum += leftPtr[k]; if (sum >= MOD) sum -= MOD; }
+                    if (sum == 0) continue;
+                    int q = vals[k];
+                    int nq = (q == 0) ? 0 : q / av;
+                    int nk = (nq == 0) ? 0 : g[nq];
+                    int nv = ndp[nk] + sum;
+                    if (nv >= MOD) nv -= MOD;
+                    ndp[nk] = nv;
                 }
             }
-            dp[j] = move(cur);
+            memcpy(&dp[(size_t)j * S], &ndp[0], sizeof(int) * S);
         }
     }
-    long long less = 0;
-    for (unordered_map<int, long long>::iterator it = dp[s].begin(); it != dp[s].end(); ++it)
-        less = (less + it->second) % MOD;
-    long long total = C(r + s - 2, r - 1);
-    long long ans = (total - less % MOD + MOD) % MOD;
-    cout << ans << "\n";
+    printf("%d\n", dp[(size_t)(s - 1) * S + 0]);
     return 0;
 }
-// Time: O(r * s * K), Memory: O(s * K)

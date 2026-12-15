@@ -3,31 +3,30 @@ using namespace std;
 
 int main() {
     int n;
-    scanf("%d", &n);
-    vector<double> x(n), r(n), R(n);
-    for (int i = 0; i < n; i++) {
-        scanf("%lf %lf", &x[i], &r[i]);
+    if (scanf("%d", &n) != 1) return 0;
+    vector<long long> x(n);
+    vector<long double> r(n), R(n);
+    for (int i = 0; i < n; ++i) {
+        long long xi, ri;
+        scanf("%lld %lld", &xi, &ri);
+        x[i] = xi;
+        r[i] = (long double)ri;
     }
     vector<int> st;
-    for (int i = 0; i < n; i++) {
-        double rad = r[i];
+    st.reserve(n);
+    for (int i = 0; i < n; ++i) {
+        long double rad = r[i];
         while (!st.empty()) {
             int j = st.back();
-            double dx = x[i] - x[j];
-            double cand = dx * dx / (4.0 * R[j]);
-            rad = min(rad, cand);
-            if (rad + 1e-12 >= R[j]) {
-                st.pop_back();
-            } else {
-                break;
-            }
+            long double dx = (long double)(x[i] - x[j]);
+            long double cand = dx * dx / (4.0L * R[j]);
+            if (cand < rad) rad = cand;
+            if (rad >= R[j]) st.pop_back();
+            else break;
         }
         R[i] = rad;
         st.push_back(i);
     }
-    for (int i = 0; i < n; i++) {
-        printf("%.3f\n", R[i]);
-    }
+    for (int i = 0; i < n; ++i) printf("%.9Lf\n", R[i]);
     return 0;
 }
-// Time: O(n), Memory: O(n)
