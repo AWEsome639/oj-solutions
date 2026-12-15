@@ -1,87 +1,81 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-int N, M;
-vector<string> g;
-
 int main() {
-    scanf("%d %d", &N, &M);
-    g.resize(N);
+    int N, M;
+    if (scanf("%d %d", &N, &M) != 2) return 0;
+    vector<string> g(N);
     for (int i = 0; i < N; i++) {
-        char buf[2005];
-        scanf("%s", buf);
-        g[i] = buf;
+        g[i].resize(M);
+        scanf("%s", &g[i][0]);
     }
 
-    vector<int> id(N * M, -1);
-    vector<pair<int,int>> cars;
-    for (int i = 0; i < N; i++)
-        for (int j = 0; j < M; j++)
-            if (g[i][j] != '.') {
-                id[i * M + j] = (int)cars.size();
-                cars.push_back({i, j});
-            }
-    int C = cars.size();
+    vector<int> left_, right_, up_, down_, rr, cc;
+    vector<char> dir;
+    long long maxC = (long long)N * M;
+    if (maxC > 0) {
+        left_.reserve(maxC); right_.reserve(maxC);
+        up_.reserve(maxC); down_.reserve(maxC);
+        rr.reserve(maxC); cc.reserve(maxC); dir.reserve(maxC);
+    }
+    vector<int> lastCol(M, -1);
 
-    // nearest car in each direction, cell index or -1
-    vector<int> rt(N * M, -1), lt(N * M, -1), dn(N * M, -1), up(N * M, -1);
     for (int i = 0; i < N; i++) {
-        int last = -1;
-        for (int j = M - 1; j >= 0; j--) {
-            rt[i * M + j] = last;
-            if (g[i][j] != '.') last = id[i * M + j];
-        }
-        last = -1;
+        int lastRow = -1;
         for (int j = 0; j < M; j++) {
-            lt[i * M + j] = last;
-            if (g[i][j] != '.') last = id[i * M + j];
+            char ch = g[i][j];
+            if (ch == '.') continue;
+            int id = (int)rr.size();
+            rr.push_back(i); cc.push_back(j); dir.push_back(ch);
+            left_.push_back(lastRow);
+            right_.push_back(-1);
+            if (lastRow != -1) right_[lastRow] = id;
+            lastRow = id;
+            up_.push_back(lastCol[j]);
+            down_.push_back(-1);
+            if (lastCol[j] != -1) down_[lastCol[j]] = id;
+            lastCol[j] = id;
         }
     }
-    for (int j = 0; j < M; j++) {
-        int last = -1;
-        for (int i = N - 1; i >= 0; i--) {
-            dn[i * M + j] = last;
-            if (g[i][j] != '.') last = id[i * M + j];
+    int C = (int)rr.size();
+    vector<unsigned char> state(C, 0); // 0 waiting, 1 queued, 2 removed
+    vector<int> q;
+    q.reserve(C);
+
+    // inline lambda not generic; C++11 supports lambda with captures
+    auto isFree = [&](int v) -> bool {
+        char ch = dir[v];
+        if (ch == 'E') return right_[v] == -1;
+        if (ch == 'W') return left_[v] == -1;
+        if (ch == 'S') return down_[v] == -1;
+        return up_[v] == -1; // 'N'
+    };
+    auto tryPush = [&](int v) {
+        if (v == -1) return;
+        if (state[v] == 0 && isFree(v)) {
+            state[v] = 1;
+            q.push_back(v);
         }
-        last = -1;
-        for (int i = 0; i < N; i++) {
-            up[i * M + j] = last;
-            if (g[i][j] != '.') last = id[i * M + j];
-        }
+    };
+    for (int v = 0; v < C; v++) tryPush(v);
+
+    string out;
+    out.reserve((size_t)C * 9);
+    size_t head = 0;
+    char buf[32];
+    while (head < q.size()) {
+        int v = q[head++];
+        state[v] = 2;
+        int len = snprintf(buf, sizeof(buf), "(%d,%d)\n", rr[v], cc[v]);
+        out.append(buf, len);
+        int l = left_[v], r = right_[v];
+        int u = up_[v], d = down_[v];
+        if (l != -1) right_[l] = r;
+        if (r != -1) left_[r] = l;
+        if (u != -1) down_[u] = d;
+        if (d != -1) up_[d] = u;
+        tryPush(l); tryPush(r); tryPush(u); tryPush(d);
     }
-
-    vector<vector<int>> adj(C);
-    vector<int> indeg(C, 0);
-    for (int i = 0; i < N; i++) {
-        for (int j = 0; j < M; j++) {
-            char c = g[i][j];
-            if (c == '.') continue;
-            int v = id[i * M + j], u = -1;
-            if (c == 'E') u = rt[i * M + j];
-            else if (c == 'W') u = lt[i * M + j];
-            else if (c == 'S') u = dn[i * M + j];
-            else u = up[i * M + j];
-            if (u != -1) {
-                adj[u].push_back(v);
-                indeg[v]++;
-            }
-        }
-    }
-
-    queue<int> q;
-    for (int i = 0; i < C; i++)
-        if (indeg[i] == 0) q.push(i);
-
-    vector<pair<int,int>> ans;
-    while (!q.empty()) {
-        int u = q.front(); q.pop();
-        ans.push_back(cars[u]);
-        for (int v : adj[u])
-            if (--indeg[v] == 0) q.push(v);
-    }
-
-    for (auto p : ans)
-        printf("(%d,%d)\n", p.first, p.second);
+    fwrite(out.data(), 1, out.size(), stdout);
     return 0;
 }
-// Time: O(N*M), Memory: O(N*M)

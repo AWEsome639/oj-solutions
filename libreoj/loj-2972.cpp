@@ -2,95 +2,112 @@
 using namespace std;
 
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
     int N, E;
-    cin >> N >> E;
-    vector<pair<int,int>> edges(E);
-    vector<vector<pair<int,int>>> adj(N + 1);
-    for (int i = 0; i < E; ++i) {
+    if (scanf("%d %d", &N, &E) != 2) return 0;
+    vector<int> U(E + 1), V(E + 1);
+    vector<vector<pair<int,int> > > adj(N + 1);
+    vector<int> deg(N + 1, 0);
+    for (int i = 1; i <= E; i++) {
         int u, v;
-        cin >> u >> v;
-        edges[i] = {u, v};
-        adj[u].push_back({v, i});
-        adj[v].push_back({u, i});
+        scanf("%d %d", &u, &v);
+        U[i] = u; V[i] = v;
+        adj[u].push_back(make_pair(v, i));
+        adj[v].push_back(make_pair(u, i));
+        if (u == v) deg[u] += 2;
+        else { deg[u]++; deg[v]++; }
     }
-    vector<int> color(E, 0);
-    vector<char> vis(N + 1, 0);
-    vector<int> par(N + 1, -1), parEdge(N + 1, -1);
+    vector<int> color(E + 1, 0);
+    vector<unsigned char> vis(N + 1, 0);
+    vector<int> curColor(N + 1, 0);
+    vector<int> it(N + 1, 0);
+    vector<int> st;
 
-    for (int start = 1; start <= N; ++start) {
-        if (vis[start]) continue;
-        vector<int> comp;
-        queue<int> q;
-        q.push(start); vis[start] = 1;
-        while (!q.empty()) {
-            int u = q.front(); q.pop();
-            comp.push_back(u);
-            for (auto& e : adj[u])
-                if (!vis[e.first]) { vis[e.first] = 1; q.push(e.first); }
+    // Iterative DFS parity painting.
+    // Tree edge parent->child gets curColor[parent]; child flips colour.
+    // A back edge from x to an already visited ancestor gets curColor[x].
+    auto paint = [&](int start, int rootCur) {
+        st.clear();
+        vis[start] = 1;
+        curColor[start] = rootCur;
+        it[start] = 0;
+        st.push_back(start);
+        while (!st.empty()) {
+            int u = st.back();
+            if (it[u] < (int)adj[u].size()) {
+                int v = adj[u][it[u]].first;
+                int eid = adj[u][it[u]].second;
+                it[u]++;
+                if (color[eid] != 0) continue;
+                if (!vis[v]) {
+                    color[eid] = curColor[u];
+                    vis[v] = 1;
+                    curColor[v] = 3 - curColor[u];
+                    it[v] = 0;
+                    st.push_back(v);
+                } else {
+                    color[eid] = curColor[u];
+                }
+            } else {
+                st.pop_back();
+            }
         }
-        bool allDeg2 = true;
-        for (int u : comp) if (adj[u].size() != 2) allDeg2 = false;
-        if (allDeg2) {
-            int cur = comp[0], prev = -1, c = 1, len = 0;
-            do {
-                int nxt = -1, eid = -1;
-                for (auto& e : adj[cur])
-                    if (e.first != prev) { nxt = e.first; eid = e.second; break; }
-                color[eid] = c;
-                prev = cur; cur = nxt; c = 3 - c; ++len;
-            } while (cur != comp[0]);
-            if (len % 2 == 1) { cout << 0 << '\n'; return 0; }
-            continue;
+    };
+
+    for (int u = 1; u <= N; u++) {
+        if (vis[u]) continue;
+        if (deg[u] == 1) {
+            paint(u, 1);
+        } else if (deg[u] > 2) {
+            // Pin one incident edge to colour 1; paint the rest from its other endpoint.
+            int eid = -1, v = -1;
+            for (size_t k = 0; k < adj[u].size(); k++) {
+                if (adj[u][k].first != u) { eid = adj[u][k].second; v = adj[u][k].first; break; }
+            }
+            if (eid == -1) { // only self-loops (not expected for valid simple input)
+                if (!adj[u].empty()) { eid = adj[u][0].second; v = adj[u][0].first; }
+            }
+            if (eid == -1) continue;
+            color[eid] = 1;
+            paint(v, 2);
+            if (!vis[u]) paint(u, 2);
         }
-        // DFS spanning tree: tree edges 1, back edges 2
-        for (int u : comp) { par[u] = -1; parEdge[u] = -1; }
-        function<void(int,int)> dfs = [&](int u, int p) {
-            par[u] = p;
-            for (auto& e : adj[u]) {
-                int v = e.first;
-                if (v == p) continue;
-                if (par[v] == -1) {
-                    color[e.second] = 1;
-                    dfs(v, u);
-                } else if (color[e.second] == 0) {
-                    color[e.second] = 2;
+    }
+
+    for (int u = 1; u <= N; u++) {
+        if (vis[u] || deg[u] != 2) continue;
+        int start = u, cur = u, lastEdge = -1, c = 1, len = 0;
+        while (true) {
+            vis[cur] = 1;
+            int nxt = -1, eid = -1;
+            for (size_t k = 0; k < adj[cur].size(); k++) {
+                if (adj[cur][k].second != lastEdge) {
+                    nxt = adj[cur][k].first;
+                    eid = adj[cur][k].second;
+                    break;
                 }
             }
-        };
-        int root = comp[0];
-        dfs(root, root);
-        for (int i = 0; i < E; ++i) if (color[i] == 0) color[i] = 2;
-    }
-    // fix-up: for any non-leaf missing a color, flip a leaf incident edge if possible
-    for (int round = 0; round < 3; ++round) {
-        for (int u = 1; u <= N; ++u) {
-            if (adj[u].size() < 2) continue;
-            bool r = false, g = false;
-            for (auto& e : adj[u]) {
-                if (color[e.second] == 1) r = true; else g = true;
-            }
-            if (r && g) continue;
-            int want = r ? 2 : 1;
-            int leafEdge = -1, anyEdge = -1;
-            for (auto& e : adj[u]) {
-                anyEdge = e.second;
-                if (adj[e.first].size() == 1) { leafEdge = e.second; break; }
-            }
-            int pick = (leafEdge != -1 ? leafEdge : anyEdge);
-            if (pick != -1) color[pick] = want;
+            if (eid == -1) break;
+            color[eid] = c;
+            c = 3 - c;
+            len++;
+            lastEdge = eid;
+            cur = nxt;
+            if (cur == start) break;
+            if (len > E + 2) break;
+        }
+        if (len % 2 == 1) {
+            printf("0\n");
+            return 0;
         }
     }
-    for (int u = 1; u <= N; ++u) {
-        if (adj[u].size() < 2) continue;
-        bool r = false, g = false;
-        for (auto& e : adj[u]) {
-            if (color[e.second] == 1) r = true; else g = true;
-        }
-        if (!r || !g) { cout << 0 << '\n'; return 0; }
+
+    string out;
+    out.reserve((size_t)E * 2 + 4);
+    for (int i = 1; i <= E; i++) {
+        char ch = (char)('0' + (color[i] ? color[i] : 1));
+        out.push_back(ch);
+        out.push_back('\n');
     }
-    for (int i = 0; i < E; ++i) cout << color[i] << '\n';
+    fwrite(out.data(), 1, out.size(), stdout);
     return 0;
 }
-// Time: O(N+E), Memory: O(N+E)
