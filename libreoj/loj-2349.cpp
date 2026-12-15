@@ -1,117 +1,120 @@
-#include <bits/stdc++.h>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+#include <string>
+#include <climits>
 using namespace std;
 
-struct Edge {
-    int to, cap, rev;
-};
-
-vector<vector<Edge>> g;
-vector<int> level, iter;
-
-void addEdge(int u, int v, int cap) {
-    g[u].push_back({v, cap, (int)g[v].size()});
-    g[v].push_back({u, 0, (int)g[u].size() - 1});
-}
-
-bool bfs(int s, int t) {
-    fill(level.begin(), level.end(), -1);
-    queue<int> q;
-    level[s] = 0;
-    q.push(s);
-    while (!q.empty()) {
-        int u = q.front(); q.pop();
-        for (auto &e : g[u]) {
-            if (e.cap > 0 && level[e.to] < 0) {
-                level[e.to] = level[u] + 1;
-                q.push(e.to);
-            }
-        }
-    }
-    return level[t] >= 0;
-}
-
-int dfs(int u, int t, int f) {
-    if (u == t) return f;
-    for (int &i = iter[u]; i < (int)g[u].size(); i++) {
-        Edge &e = g[u][i];
-        if (e.cap > 0 && level[e.to] == level[u] + 1) {
-            int d = dfs(e.to, t, min(f, e.cap));
-            if (d > 0) {
-                e.cap -= d;
-                g[e.to][e.rev].cap += d;
-                return d;
-            }
-        }
-    }
-    return 0;
-}
-
-int maxFlow(int s, int t) {
-    int flow = 0;
-    while (bfs(s, t)) {
-        fill(iter.begin(), iter.end(), 0);
-        int f;
-        while ((f = dfs(s, t, INT_MAX)) > 0) flow += f;
-    }
-    return flow;
-}
-
-int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-    int N, M;
-    cin >> N >> M;
+int main(){
+    int N,M;
+    if(scanf("%d %d",&N,&M)!=2) return 0;
+    static char rowbuf[4005];
     vector<string> grid(N);
-    for (int i = 0; i < N; i++) cin >> grid[i];
-
-    int total = 0;
-    vector<vector<int>> id(N, vector<int>(M, -1));
-    for (int i = 0; i < N; i++) {
-        for (int j = 0; j < M; j++) {
-            char c = grid[i][j];
-            if (c == 'R' || c == 'W') {
-                id[i][j] = total++;
-            } else if (c == 'G') {
-                id[i][j] = total;
-                total += 2;
+    for(int i=0;i<N;i++){
+        scanf("%s", rowbuf);
+        grid[i]=rowbuf;
+    }
+    // vertical candidates
+    vector<int> vId((size_t)N*M, 0); // encoded vid+1
+    int V=0;
+    for(int j=0;j<M;j++){
+        for(int i=0;i+2<N;i++){
+            if(grid[i][j]=='R' && grid[i+1][j]=='G' && grid[i+2][j]=='W'){
+                int enc=V+1; V++;
+                vId[(size_t)i*M+j]=enc;
+                vId[(size_t)(i+1)*M+j]=enc;
+                vId[(size_t)(i+2)*M+j]=enc;
+                i+=2; // disjoint anyway; skip
             }
         }
     }
-    int S = total, T = total + 1;
-    g.assign(T + 1, {});
-    level.resize(T + 1);
-    iter.resize(T + 1);
-
-    for (int i = 0; i < N; i++) {
-        for (int j = 0; j < M; j++) {
-            char c = grid[i][j];
-            if (c == 'R') addEdge(S, id[i][j], 1);
-            else if (c == 'W') addEdge(id[i][j], T, 1);
-            else if (c == 'G') addEdge(id[i][j], id[i][j] + 1, 1);
+    // horizontal candidates -> adjacency to vertical ids (encoded, 0 = none)
+    int maxH = 0;
+    // worst number of horizontal triples <= N*M/3 roughly but allocate dynamic
+    vector<int> adj;
+    adj.reserve(0);
+    int H=0;
+    // We'll use 3 slots per horizontal; reserve estimate min(N*M, 3000000)*3
+    {
+        long long cells=(long long)N*M;
+        long long maxTriples=cells/3 + 1;
+        if(maxTriples > 3000000LL) maxTriples=3000000LL;
+        adj.reserve((size_t)maxTriples*3);
+    }
+    for(int i=0;i<N;i++){
+        const string &g=grid[i];
+        for(int j=0;j+2<M;j++){
+            if(g[j]=='R' && g[j+1]=='G' && g[j+2]=='W'){
+                size_t base=(size_t)i*M+j;
+                adj.push_back(vId[base]);
+                adj.push_back(vId[base+1]);
+                adj.push_back(vId[base+2]);
+                H++;
+                j+=2;
+            }
         }
     }
-    // R -> G
-    for (int i = 0; i < N; i++) {
-        for (int j = 0; j < M; j++) {
-            if (grid[i][j] != 'R') continue;
-            if (j + 1 < M && grid[i][j + 1] == 'G')
-                addEdge(id[i][j], id[i][j + 1], 1);
-            if (i + 1 < N && grid[i + 1][j] == 'G')
-                addEdge(id[i][j], id[i + 1][j], 1);
+    // Now size adj = 3*H
+    // vId is no longer needed; release it to lower peak memory
+    vId.clear(); vId.shrink_to_fit();
+    vector<int> pairU(H,-1), pairV(V,-1), stU(H), stChoice(H);
+    vector<unsigned char> stEdge(H);
+    int matching=0;
+    // greedy initial matching
+    for(int u=0;u<H;u++){
+        int base=3*u;
+        for(int k=0;k<3;k++){
+            int enc=adj[base+k];
+            if(!enc) continue;
+            int v=enc-1;
+            if(pairV[v]==-1){
+                pairU[u]=v; pairV[v]=u; matching++;
+                break;
+            }
         }
     }
-    // G -> W
-    for (int i = 0; i < N; i++) {
-        for (int j = 0; j < M; j++) {
-            if (grid[i][j] != 'G') continue;
-            int gout = id[i][j] + 1;
-            if (j + 1 < M && grid[i][j + 1] == 'W')
-                addEdge(gout, id[i][j + 1], 1);
-            if (i + 1 < N && grid[i + 1][j] == 'W')
-                addEdge(gout, id[i + 1][j], 1);
+    vector<int> vis(H,0);
+    int stamp=0;
+    // iterative Kuhn augment for unmatched left nodes
+    for(int root=0;root<H;root++){
+        if(pairU[root]!=-1) continue;
+        stamp++;
+        int top=0;
+        stU[0]=root; stEdge[0]=0; vis[root]=stamp;
+        bool aug=false;
+        while(top>=0){
+            int u=stU[top];
+            bool down=false;
+            int base=3*u;
+            while(stEdge[top]<3){
+                int enc=adj[base+stEdge[top]];
+                stEdge[top]++;
+                if(!enc) continue;
+                int v=enc-1;
+                int u2=pairV[v];
+                if(u2==-1){
+                    // augment along stack
+                    pairU[u]=v; pairV[v]=u;
+                    for(int t=top-1;t>=0;t--){
+                        int uu=stU[t]; int vv=stChoice[t];
+                        pairU[uu]=vv; pairV[vv]=uu;
+                    }
+                    aug=true; matching++; break;
+                }
+                if(vis[u2]!=stamp){
+                    vis[u2]=stamp;
+                    stChoice[top]=v;
+                    top++;
+                    stU[top]=u2; stEdge[top]=0;
+                    down=true; break;
+                }
+            }
+            if(aug) break;
+            if(down) continue;
+            top--;
         }
     }
-    cout << maxFlow(S, T) << "\n";
+    long long ans=(long long)H + V - matching;
+    printf("%lld\n", ans);
     return 0;
 }
-// Time: O(V^2 E), Memory: O(V+E)
