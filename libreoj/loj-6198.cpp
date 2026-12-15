@@ -1,49 +1,13 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-const int BITS = 17;
-
-struct Trie {
-    int ch[2];
-};
-
-static vector<Trie> tr;
-
-static int newNode() {
-    Trie t;
-    t.ch[0] = t.ch[1] = 0;
-    tr.push_back(t);
-    return (int)tr.size() - 1;
-}
-
-static void insert(int root, int x) {
-    int o = root;
-    for (int b = BITS - 1; b >= 0; --b) {
-        int c = (x >> b) & 1;
-        if (!tr[o].ch[c]) tr[o].ch[c] = newNode();
-        o = tr[o].ch[c];
-    }
-}
-
-static int maxXor(int root, int x) {
-    int o = root, res = 0;
-    for (int b = BITS - 1; b >= 0; --b) {
-        int c = (x >> b) & 1;
-        if (tr[o].ch[c ^ 1]) {
-            res |= (1 << b);
-            o = tr[o].ch[c ^ 1];
-        } else {
-            o = tr[o].ch[c];
-        }
-    }
-    return res;
-}
+static const int BITS = 17;
 
 int main() {
     int n;
-    scanf("%d", &n);
+    if (scanf("%d", &n) != 1) return 0;
     static char s[100005];
-    scanf("%s", s);
+    if (scanf("%s", s) != 1) return 0;
     vector<int> w(n);
     for (int i = 0; i < n; ++i) scanf("%d", &w[i]);
 
@@ -71,29 +35,50 @@ int main() {
     }
 
     vector<int> h(n - 1);
-    int k = 0;
+    int kk = 0;
     for (int i = 0; i < n; ++i) {
-        if (rk[i] == n - 1) { k = 0; continue; }
+        if (rk[i] == n - 1) { kk = 0; continue; }
         int j = sa[rk[i] + 1];
-        while (i + k < n && j + k < n && s[i + k] == s[j + k]) ++k;
-        h[rk[i]] = k;
-        if (k) --k;
+        while (i + kk < n && j + kk < n && s[i + kk] == s[j + kk]) ++kk;
+        h[rk[i]] = kk;
+        if (kk) --kk;
     }
 
+    int maxNodes = n * (BITS + 1) + 10;
+    vector<int> ch0(maxNodes), ch1(maxNodes);
+    int tot = 0;
+    vector<int> freeList;
+    freeList.reserve(n);
+
+    vector<vector<int> > nodeList(n), elems(n);
     vector<int> parent(n), root(n);
-    vector<vector<int> > ws(n);
-    tr.reserve(n * BITS + 5);
     for (int i = 0; i < n; ++i) {
         parent[i] = i;
-        root[i] = newNode();
-        insert(root[i], w[sa[i]]);
-        ws[i].push_back(w[sa[i]]);
+        // create root of this component's trie
+        int id;
+        if (!freeList.empty()) { id = freeList.back(); freeList.pop_back(); }
+        else id = ++tot;
+        ch0[id] = ch1[id] = 0;
+        nodeList[i].push_back(id);
+        root[i] = id;
+        elems[i].push_back(w[sa[i]]);
+        // insert the single value
+        int o = id, x = w[sa[i]];
+        for (int b = BITS - 1; b >= 0; --b) {
+            int c = (x >> b) & 1;
+            int nxt = c ? ch1[o] : ch0[o];
+            if (!nxt) {
+                int nid;
+                if (!freeList.empty()) { nid = freeList.back(); freeList.pop_back(); }
+                else nid = ++tot;
+                ch0[nid] = ch1[nid] = 0;
+                nodeList[i].push_back(nid);
+                nxt = nid;
+                if (c) ch1[o] = nxt; else ch0[o] = nxt;
+            }
+            o = nxt;
+        }
     }
-
-    function<int(int)> find = [&](int x) {
-        while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }
-        return x;
-    };
 
     vector<int> order(n - 1);
     for (int i = 0; i < n - 1; ++i) order[i] = i;
@@ -102,17 +87,53 @@ int main() {
     long long ans = 0;
     for (int oi = 0; oi < n - 1; ++oi) {
         int e = order[oi];
-        int a = find(e), b = find(e + 1);
+        int a = e, b = e + 1;
+        while (parent[a] != a) { parent[a] = parent[parent[a]]; a = parent[a]; }
+        while (parent[b] != b) { parent[b] = parent[parent[b]]; b = parent[b]; }
         if (a == b) continue;
-        if (ws[a].size() < ws[b].size()) swap(a, b);
-        for (size_t i = 0; i < ws[b].size(); ++i) {
-            int x = ws[b][i];
-            ans = max(ans, (long long)h[e] + maxXor(root[a], x));
+        if (elems[a].size() < elems[b].size()) swap(a, b);
+        // free all trie nodes of the smaller component; they will be reused
+        for (size_t i = 0; i < nodeList[b].size(); ++i) freeList.push_back(nodeList[b][i]);
+        vector<int>().swap(nodeList[b]);
+        // query against larger component's trie
+        for (size_t i = 0; i < elems[b].size(); ++i) {
+            int x = elems[b][i];
+            int o = root[a], res = 0;
+            for (int bit = BITS - 1; bit >= 0; --bit) {
+                int c = (x >> bit) & 1;
+                int want = c ^ 1;
+                int nxt = want ? ch1[o] : ch0[o];
+                if (nxt) {
+                    res |= (1 << bit);
+                    o = nxt;
+                } else {
+                    o = c ? ch1[o] : ch0[o];
+                }
+            }
+            ans = max(ans, (long long)h[e] + res);
         }
-        for (size_t i = 0; i < ws[b].size(); ++i) {
-            insert(root[a], ws[b][i]);
-            ws[a].push_back(ws[b][i]);
+        // insert all values of smaller component into larger trie
+        for (size_t i = 0; i < elems[b].size(); ++i) {
+            int x = elems[b][i];
+            int o = root[a];
+            for (int bit = BITS - 1; bit >= 0; --bit) {
+                int c = (x >> bit) & 1;
+                int nxt = c ? ch1[o] : ch0[o];
+                if (!nxt) {
+                    int nid;
+                    if (!freeList.empty()) { nid = freeList.back(); freeList.pop_back(); }
+                    else nid = ++tot;
+                    ch0[nid] = ch1[nid] = 0;
+                    nodeList[a].push_back(nid);
+                    nxt = nid;
+                    if (c) ch1[o] = nxt; else ch0[o] = nxt;
+                }
+                o = nxt;
+            }
+            elems[a].push_back(x);
         }
+        vector<int>().swap(elems[b]);
+        root[b] = 0;
         parent[b] = a;
     }
 

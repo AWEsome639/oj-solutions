@@ -106,13 +106,15 @@ Ring detRing(int place) {
     return det;
 }
 int main() {
-    scanf("%d %d", &N, &M);
+    if (freopen("sum.in", "r", stdin) == NULL) return 0;
+    freopen("sum.out", "w", stdout);
+    if (scanf("%d %d", &N, &M) != 2) return 0;
     edges.resize(M);
     for (int i = 0; i < M; i++) {
         scanf("%d %d %d", &edges[i].u, &edges[i].v, &edges[i].c);
         edges[i].u--; edges[i].v--;
     }
-    if (N == 1) { printf("0\n"); return 0; }
+    if (N <= 1) { printf("0\n"); return 0; }
     long long Ntrees = detPlain();
     long long ans = 0;
     long long pow3 = 1;
