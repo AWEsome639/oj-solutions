@@ -3,81 +3,98 @@ using namespace std;
 
 const long long MOD = 1000000007LL;
 
-int n, m;
-vector<vector<pair<int,int>>> adj;
-vector<int> dfn, low, comp, sz;
-vector<char> isBridge;
-int timer = 0;
-
-void tarjan(int u, int pe) {
-    dfn[u] = low[u] = ++timer;
-    for (auto e : adj[u]) {
-        int v = e.first, id = e.second;
-        if (id == pe) continue;
-        if (!dfn[v]) {
-            tarjan(v, id);
-            low[u] = min(low[u], low[v]);
-            if (low[v] > dfn[u]) isBridge[id] = 1;
-        } else {
-            low[u] = min(low[u], dfn[v]);
-        }
+static char ibuf[1 << 20];
+static int ipos = 0, ilen = 0;
+static int readInt() {
+    char c;
+    do { if (ipos >= ilen) { ilen = (int)fread(ibuf, 1, sizeof(ibuf), stdin); ipos = 0; if (ilen <= 0) return 0; } c = ibuf[ipos++]; } while (c <= ' ');
+    int x = 0;
+    while (c >= '0' && c <= '9') {
+        x = x * 10 + (c - '0');
+        if (ipos >= ilen) { ilen = (int)fread(ibuf, 1, sizeof(ibuf), stdin); ipos = 0; if (ilen <= 0) return x; }
+        c = ibuf[ipos++];
     }
-}
-
-void dfsComp(int u, int c) {
-    comp[u] = c;
-    sz[c]++;
-    for (auto e : adj[u]) {
-        int v = e.first, id = e.second;
-        if (isBridge[id] || comp[v]) continue;
-        dfsComp(v, c);
-    }
-}
-
-vector<vector<int>> tree;
-vector<long long> dp0, dp1, dp2;
-vector<long long> pw2;
-
-void dfsTree(int u, int pe) {
-    dp0[u] = 1;
-    dp1[u] = (pw2[sz[u]] - 1 + MOD) % MOD;
-    dp2[u] = (pw2[sz[u]] - 1 + MOD) % MOD;
-    for (int v : tree[u]) {
-        if (v == pe) continue;
-        dfsTree(v, u);
-        long long c0 = (2LL * dp0[v]) % MOD;
-        long long c1 = (dp1[v] + c0) % MOD;
-        long long c2 = (dp1[v] + dp2[v]) % MOD;
-        long long n0 = dp0[u] * c0 % MOD;
-        long long n1 = dp1[u] * c1 % MOD;
-        long long n2 = (dp2[u] * c1 % MOD + dp0[u] * c2 % MOD) % MOD;
-        dp0[u] = n0; dp1[u] = n1; dp2[u] = n2;
-    }
+    return x;
 }
 
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-    cin >> n >> m;
-    adj.assign(n + 1, {});
+    freopen("barrack.in", "r", stdin);
+    freopen("barrack.out", "w", stdout);
+    int n = readInt(), m = readInt();
+    if (n <= 0) return 0;
+    vector<int> head(n + 1, -1), to(2 * m), nxt(2 * m), eid(2 * m);
     vector<int> U(m), V(m);
+    int ec = 0;
     for (int i = 0; i < m; ++i) {
-        cin >> U[i] >> V[i];
-        adj[U[i]].push_back({V[i], i});
-        adj[V[i]].push_back({U[i], i});
+        int u = readInt(), v = readInt();
+        U[i] = u; V[i] = v;
+        to[ec] = v; eid[ec] = i; nxt[ec] = head[u]; head[u] = ec++;
+        to[ec] = u; eid[ec] = i; nxt[ec] = head[v]; head[v] = ec++;
     }
-    dfn.assign(n + 1, 0);
-    low.assign(n + 1, 0);
-    isBridge.assign(m, 0);
-    tarjan(1, -1);
 
-    comp.assign(n + 1, 0);
-    sz.assign(n + 1, 0);
-    int C = 0;
-    for (int i = 1; i <= n; ++i) {
-        if (!comp[i]) { ++C; dfsComp(i, C); }
+    // Iterative Tarjan bridge finding (recursion depth could be 5e5).
+    vector<int> dfn(n + 1, 0), low(n + 1, 0), pe(n + 1, -1), pv(n + 1, 0), cur(n + 1, -1);
+    vector<char> isBridge(m, 0);
+    vector<int> st;
+    st.reserve(n);
+    int timer = 0;
+    // graph is guaranteed connected
+    dfn[1] = low[1] = ++timer;
+    cur[1] = head[1];
+    st.push_back(1);
+    while (!st.empty()) {
+        int u = st.back();
+        bool pushed = false;
+        while (cur[u] != -1) {
+            int e = cur[u];
+            cur[u] = nxt[e];
+            int v = to[e], id = eid[e];
+            if (id == pe[u]) continue;
+            if (!dfn[v]) {
+                pe[v] = id; pv[v] = u;
+                dfn[v] = low[v] = ++timer;
+                cur[v] = head[v];
+                st.push_back(v);
+                pushed = true;
+                break;
+            } else if (dfn[v] < low[u]) {
+                low[u] = dfn[v];
+            }
+        }
+        if (pushed) continue;
+        st.pop_back();
+        if (pv[u]) {
+            int p = pv[u];
+            if (low[u] < low[p]) low[p] = low[u];
+            if (low[u] > dfn[p]) isBridge[pe[u]] = 1;
+        }
     }
-    tree.assign(C + 1, {});
+
+    // 2-edge-connected components, iterative.
+    vector<int> comp(n + 1, 0), sz(n + 1, 0);
+    int C = 0;
+    vector<int> stk;
+    stk.reserve(n);
+    for (int i = 1; i <= n; ++i) {
+        if (comp[i]) continue;
+        ++C;
+        sz[C] = 0;
+        comp[i] = C;
+        stk.clear();
+        stk.push_back(i);
+        while (!stk.empty()) {
+            int u = stk.back();
+            stk.pop_back();
+            ++sz[C];
+            for (int e = head[u]; e != -1; e = nxt[e]) {
+                if (isBridge[eid[e]]) continue;
+                int v = to[e];
+                if (!comp[v]) { comp[v] = C; stk.push_back(v); }
+            }
+        }
+    }
+
+    vector<vector<int> > tree(C + 1);
     int bridgeCnt = 0;
     for (int i = 0; i < m; ++i) {
         if (isBridge[i]) {
@@ -87,16 +104,81 @@ int main() {
             ++bridgeCnt;
         }
     }
-    pw2.assign(max(m, n) + 2, 1);
-    for (int i = 1; i < (int)pw2.size(); ++i) pw2[i] = pw2[i-1] * 2 % MOD;
 
-    dp0.assign(C + 1, 0);
-    dp1.assign(C + 1, 0);
-    dp2.assign(C + 1, 0);
-    dfsTree(1, -1);
+    int mx = max(n, m) + 2;
+    vector<long long> pw2(mx, 1);
+    for (int i = 1; i < mx; ++i) pw2[i] = pw2[i - 1] * 2 % MOD;
 
-    long long ans = dp2[1] * pw2[m - bridgeCnt] % MOD;
-    cout << ans << '\n';
+    // root the bridge tree, iterative order.
+    vector<int> par(C + 1, 0), order;
+    order.reserve(C);
+    par[1] = -1;
+    stk.clear();
+    stk.push_back(1);
+    while (!stk.empty()) {
+        int u = stk.back();
+        stk.pop_back();
+        order.push_back(u);
+        for (size_t j = 0; j < tree[u].size(); ++j) {
+            int v = tree[u][j];
+            if (v == par[u]) continue;
+            par[v] = u;
+            stk.push_back(v);
+        }
+    }
+
+    // DP on bridge tree.
+    // E[u]: weight of empty selection in subtree u (all bridges inside free).
+    // W[u]: sum over selections in subtree u (empty allowed), assuming there
+    //       is at least one chosen vertex OUTSIDE subtree u; then every bridge
+    //       u-v with v nonempty is separating (forced guarded, factor 1).
+    // H[u]: sum over NONEMPTY selections in subtree u, assuming outside u is
+    //       empty; bridge u-v is separating iff BOTH sides inside T_u nonempty.
+    // A bridge separating chosen vertices has 1 choice (must be guarded),
+    // otherwise it has 2 choices (guarded or not).
+    vector<long long> E(C + 1, 1), W(C + 1, 1), H(C + 1, 0);
+    vector<int> kids;
+    vector<long long> pref, suff, qv, dv;
+    for (int idx = C - 1; idx >= 0; --idx) {
+        int u = order[idx];
+        kids.clear();
+        for (size_t j = 0; j < tree[u].size(); ++j) {
+            int v = tree[u][j];
+            if (par[v] == u) kids.push_back(v);
+        }
+        int d = (int)kids.size();
+        pref.assign(d + 1, 1);
+        suff.assign(d + 1, 1);
+        qv.resize(d); dv.resize(d);
+        long long P = 1, prodFree = 1;
+        for (int i = 0; i < d; ++i) {
+            int v = kids[i];
+            long long freev = 2 * E[v] % MOD;
+            long long sumv = (W[v] + E[v]) % MOD;
+            pref[i] = 0; // placeholder overwritten below
+            qv[i] = freev;
+            long long del = (2 * H[v] % MOD - ((W[v] - E[v] + MOD) % MOD) + MOD) % MOD;
+            dv[i] = del;
+            P = P * sumv % MOD;
+            prodFree = prodFree * freev % MOD;
+        }
+        pref[0] = 1;
+        for (int i = 0; i < d; ++i) pref[i + 1] = pref[i] * qv[i] % MOD;
+        suff[d] = 1;
+        for (int i = d - 1; i >= 0; --i) suff[i] = suff[i + 1] * qv[i] % MOD;
+        long long sumDelta = 0;
+        for (int i = 0; i < d; ++i) {
+            long long except = pref[i] * suff[i + 1] % MOD;
+            sumDelta = (sumDelta + dv[i] * except) % MOD;
+        }
+        long long K = (pw2[sz[u]] - 1 + MOD) % MOD;
+        E[u] = prodFree;
+        W[u] = pw2[sz[u]] * P % MOD;
+        long long h = (K * P + (P - E[u] + MOD) + sumDelta) % MOD;
+        H[u] = h;
+    }
+
+    long long ans = H[1] * pw2[m - bridgeCnt] % MOD;
+    printf("%lld\n", ans);
     return 0;
 }
-// Time: O(n+m), Memory: O(n+m)
