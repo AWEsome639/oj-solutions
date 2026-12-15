@@ -1,102 +1,135 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct Edge {
-    int to;
-    long long cap;
-    int rev;
+struct FastScanner {
+    static const int BUFSIZE = 1 << 20;
+    char buf[BUFSIZE];
+    int idx, size;
+    FastScanner() : idx(0), size(0) {}
+    inline char getChar() {
+        if (idx >= size) {
+            size = (int)fread(buf, 1, BUFSIZE, stdin);
+            idx = 0;
+            if (size == 0) return 0;
+        }
+        return buf[idx++];
+    }
+    template <class T>
+    bool readInt(T &out) {
+        char c;
+        do {
+            c = getChar();
+            if (!c) return false;
+        } while (c <= ' ');
+        T val = 0;
+        while (c >= '0' && c <= '9') {
+            val = val * 10 + (c - '0');
+            c = getChar();
+        }
+        out = val;
+        return true;
+    }
 };
 
-vector<vector<Edge>> g;
-vector<int> level, iter;
+struct Edge {
+    int to;
+    int w;
+    int next;
+};
 
-void addEdge(int u, int v, long long cap) {
-    g[u].push_back({v, cap, (int)g[v].size()});
-    g[v].push_back({u, 0, (int)g[u].size() - 1});
+vector<int> head;
+vector<Edge> edges;
+
+inline void addEdge(int u, int v, int w) {
+    Edge e;
+    e.to = v;
+    e.w = w;
+    e.next = head[u];
+    edges.push_back(e);
+    head[u] = (int)edges.size() - 1;
 }
 
-bool bfs(int s, int t) {
-    fill(level.begin(), level.end(), -1);
-    queue<int> q;
-    level[s] = 0;
-    q.push(s);
-    while (!q.empty()) {
-        int u = q.front(); q.pop();
-        for (auto &e : g[u]) {
-            if (e.cap > 0 && level[e.to] < 0) {
-                level[e.to] = level[u] + 1;
-                q.push(e.to);
-            }
-        }
+struct Cmp {
+    bool operator()(const pair<long long, int> &x, const pair<long long, int> &y) const {
+        return x.first > y.first;
     }
-    return level[t] >= 0;
-}
-
-long long dfs(int u, int t, long long f) {
-    if (u == t) return f;
-    for (int &i = iter[u]; i < (int)g[u].size(); i++) {
-        Edge &e = g[u][i];
-        if (e.cap > 0 && level[e.to] == level[u] + 1) {
-            long long d = dfs(e.to, t, min(f, e.cap));
-            if (d > 0) {
-                e.cap -= d;
-                g[e.to][e.rev].cap += d;
-                return d;
-            }
-        }
-    }
-    return 0;
-}
+};
 
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
+    FastScanner fs;
     int n;
-    cin >> n;
-    int sz = n + 1;
-    int V = sz * sz;
-    g.assign(V, {});
-    level.resize(V);
-    iter.resize(V);
-    auto id = [&](int r, int c) { return r * sz + c; };
+    if (!fs.readInt(n)) return 0;
+    int cells = n * n;
+    int S = cells;
+    int T = cells + 1;
+    int V = cells + 2;
+    head.assign(V, -1);
+    edges.reserve((size_t)4 * n * (n + 1));
+    if (cells > 0) {
+        auto cell = [n](int r, int c) { return r * n + c; };
 
-    // west to east
-    for (int r = 0; r <= n; r++) {
-        for (int c = 0; c < n; c++) {
-            long long w; cin >> w;
-            addEdge(id(r, c), id(r, c + 1), w);
+        // west -> east: dual edge from north face to south face
+        for (int r = 0; r <= n; r++) {
+            for (int c = 0; c < n; c++) {
+                int w; fs.readInt(w);
+                if (r == 0) addEdge(S, cell(0, c), w);
+                else if (r == n) addEdge(cell(n - 1, c), T, w);
+                else addEdge(cell(r - 1, c), cell(r, c), w);
+            }
         }
-    }
-    // north to south
-    for (int r = 0; r < n; r++) {
-        for (int c = 0; c <= n; c++) {
-            long long w; cin >> w;
-            addEdge(id(r, c), id(r + 1, c), w);
+        // north -> south: dual edge from east face to west face
+        for (int r = 0; r < n; r++) {
+            for (int c = 0; c <= n; c++) {
+                int w; fs.readInt(w);
+                if (c == 0) addEdge(cell(r, 0), T, w);
+                else if (c == n) addEdge(S, cell(r, n - 1), w);
+                else addEdge(cell(r, c), cell(r, c - 1), w);
+            }
         }
-    }
-    // east to west
-    for (int r = 0; r <= n; r++) {
-        for (int c = 0; c < n; c++) {
-            long long w; cin >> w;
-            addEdge(id(r, c + 1), id(r, c), w);
+        // east -> west: dual edge from south face to north face
+        for (int r = 0; r <= n; r++) {
+            for (int c = 0; c < n; c++) {
+                int w; fs.readInt(w);
+                if (r == 0) addEdge(cell(0, c), S, w);
+                else if (r == n) addEdge(T, cell(n - 1, c), w);
+                else addEdge(cell(r, c), cell(r - 1, c), w);
+            }
         }
-    }
-    // south to north
-    for (int r = 0; r < n; r++) {
-        for (int c = 0; c <= n; c++) {
-            long long w; cin >> w;
-            addEdge(id(r + 1, c), id(r, c), w);
+        // south -> north: dual edge from west face to east face
+        for (int r = 0; r < n; r++) {
+            for (int c = 0; c <= n; c++) {
+                int w; fs.readInt(w);
+                if (c == 0) addEdge(T, cell(r, 0), w);
+                else if (c == n) addEdge(cell(r, n - 1), S, w);
+                else addEdge(cell(r, c - 1), cell(r, c), w);
+            }
         }
-    }
 
-    int s = id(0, 0), t = id(n, n);
-    long long flow = 0;
-    while (bfs(s, t)) {
-        fill(iter.begin(), iter.end(), 0);
-        long long f;
-        while ((f = dfs(s, t, LLONG_MAX)) > 0) flow += f;
+        const long long INF = (long long)4e18;
+        vector<long long> dist(V, INF);
+        priority_queue<pair<long long, int>, vector<pair<long long, int> >, Cmp> pq;
+        dist[S] = 0;
+        pq.push(make_pair(0LL, S));
+        while (!pq.empty()) {
+            pair<long long, int> cur = pq.top();
+            pq.pop();
+            long long d = cur.first;
+            int u = cur.second;
+            if (d != dist[u]) continue;
+            if (u == T) break;
+            for (int ei = head[u]; ei != -1; ei = edges[ei].next) {
+                int v = edges[ei].to;
+                long long nd = d + edges[ei].w;
+                if (nd < dist[v]) {
+                    dist[v] = nd;
+                    pq.push(make_pair(nd, v));
+                }
+            }
+        }
+        printf("%lld\n", dist[T]);
+    } else {
+        printf("0\n");
     }
-    cout << (long long)llround((double)flow) << "\n";
     return 0;
 }
-// Time: O(V^2 E), Memory: O(V+E)
+// Time: O(n^2 log n), Memory: O(n^2)
