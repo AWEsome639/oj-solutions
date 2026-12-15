@@ -14,8 +14,10 @@ long long modpow(long long a, long long e) {
 }
 
 int main() {
+    freopen("sequence.in", "r", stdin);
+    freopen("sequence.out", "w", stdout);
     int n, m, k;
-    scanf("%d %d %d", &n, &m, &k);
+    if (scanf("%d %d %d", &n, &m, &k) != 3) return 0;
     vector<long long> v(m + 1);
     for (int i = 0; i <= m; ++i) scanf("%lld", &v[i]);
 
