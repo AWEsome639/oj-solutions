@@ -24,17 +24,51 @@ struct Fenwick {
     int range(int l, int r) { return sum(r) - (l > 0 ? sum(l - 1) : 0); }
 };
 
+struct FastScanner {
+    static const int BUFSIZE = 1 << 20;
+    int idx, size;
+    char buf[BUFSIZE];
+    FastScanner() : idx(0), size(0) {}
+    inline char getChar() {
+        if (idx >= size) {
+            size = (int)fread(buf, 1, BUFSIZE, stdin);
+            idx = 0;
+            if (size == 0) return 0;
+        }
+        return buf[idx++];
+    }
+    template <class T>
+    bool readInt(T &out) {
+        char c = getChar();
+        if (!c) return false;
+        while (c != '-' && (c < '0' || c > '9')) {
+            c = getChar();
+            if (!c) return false;
+        }
+        T sign = 1;
+        if (c == '-') { sign = -1; c = getChar(); }
+        T num = 0;
+        while (c >= '0' && c <= '9') {
+            num = num * 10 + (c - '0');
+            c = getChar();
+        }
+        out = num * sign;
+        return true;
+    }
+};
+
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
+    freopen("color.in", "r", stdin);
+    freopen("color.out", "w", stdout);
+    FastScanner fs;
     int c, q;
     ll n, m;
-    cin >> c >> n >> m >> q;
+    fs.readInt(c); fs.readInt(n); fs.readInt(m); fs.readInt(q);
     map<ll, vector<pair<ll,ll>>> rowMap, colMap;
     vector<array<ll,4>> diags;
     for (int k = 0; k < q; ++k) {
         int t; ll x1,y1,x2,y2;
-        cin >> t >> x1 >> y1 >> x2 >> y2;
+        fs.readInt(t); fs.readInt(x1); fs.readInt(y1); fs.readInt(x2); fs.readInt(y2);
         if (t == 1) rowMap[y1].push_back({x1, x2});
         else if (t == 2) colMap[x1].push_back({y1, y2});
         else diags.push_back({x1, y1, x2, y2});
@@ -89,31 +123,42 @@ int main() {
         }
     }
 
-    ll diagAdd = 0;
+    // Diagonal operations: at most 5. Merge overlapping segments on the SAME
+    // diagonal (same y - x) first, because the old code counted every diagonal
+    // independently and double-counted cells covered by two diagonal operations.
+    map<ll, vector<pair<ll,ll>>> diagMap; // key = y - x, value = [x1, x2]
     for (auto &d : diags) {
-        ll x1 = d[0], y1 = d[1], x2 = d[2], y2 = d[3];
-        ll len = x2 - x1 + 1;
-        unordered_set<ll> marked;
-        marked.reserve(64);
-        for (auto &h : H) {
-            ll y = get<0>(h), l = get<1>(h), r = get<2>(h);
-            if (y1 <= y && y <= y2) {
-                ll i = y - y1, x = x1 + i;
-                if (l <= x && x <= r) marked.insert(i);
+        ll x1 = d[0], y1 = d[1], x2 = d[2];
+        diagMap[y1 - x1].push_back({x1, x2});
+    }
+    ll diagAdd = 0;
+    for (auto &kv : diagMap) {
+        ll key = kv.first;
+        auto segs = mergeSeg(kv.second);
+        for (auto &sg : segs) {
+            ll xl = sg.first, xr = sg.second;
+            vector<ll> marked;
+            marked.reserve(H.size() + V.size());
+            for (auto &h : H) {
+                ll y = get<0>(h), l = get<1>(h), r = get<2>(h);
+                ll x = y - key;
+                if (xl <= x && x <= xr && l <= x && x <= r) marked.push_back(x);
             }
-        }
-        for (auto &v : V) {
-            ll x = get<0>(v), b = get<1>(v), t = get<2>(v);
-            if (x1 <= x && x <= x2) {
-                ll i = x - x1, y = y1 + i;
-                if (b <= y && y <= t) marked.insert(i);
+            for (auto &v : V) {
+                ll x = get<0>(v), b = get<1>(v), t = get<2>(v);
+                if (xl <= x && x <= xr) {
+                    ll y = x + key;
+                    if (b <= y && y <= t) marked.push_back(x);
+                }
             }
+            sort(marked.begin(), marked.end());
+            marked.erase(unique(marked.begin(), marked.end()), marked.end());
+            diagAdd += (xr - xl + 1) - (ll)marked.size();
         }
-        diagAdd += len - (ll)marked.size();
     }
 
     ll ans = rowTotal + colTotal - inter + diagAdd;
-    cout << ans << '\n';
+    printf("%lld\n", ans);
     return 0;
 }
 // Time: O(q log q), Memory: O(q)

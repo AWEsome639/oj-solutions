@@ -21,6 +21,8 @@ ll kth_root(ll n, int b) {
 }
 
 int main() {
+    freopen("power.in", "r", stdin);
+    freopen("power.out", "w", stdout);
     ll n;
     int k;
     scanf("%lld %d", &n, &k);
