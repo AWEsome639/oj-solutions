@@ -26,6 +26,8 @@ void bfs(int s) {
 }
 
 int main() {
+    freopen("holiday.in", "r", stdin);
+    freopen("holiday.out", "w", stdout);
     scanf("%d %d %d", &n, &m, &k);
     score.assign(n + 1, 0);
     for (int i = 2; i <= n; i++) scanf("%lld", &score[i]);
@@ -38,20 +40,57 @@ int main() {
     reach.assign(n + 1, vector<char>(n + 1, 0));
     for (int s = 1; s <= n; s++) bfs(s);
 
-    vector<vector<pair<ll,int>>> bestA(n + 1), bestD(n + 1);
+    // bestA[B]: top 3 candidates x (x != 1, reachable 1->x and x->B), by score.
+    // bestD[C]: top 4 candidates x (x != 1, reachable C->x and x->1), by score.
+    // At most 2 / 3 of them can be forbidden (B,C / B,C,A), so the lists suffice.
+    vector<array<pair<ll,int>, 3> > bestA(n + 1);
+    vector<int> cntA(n + 1, 0);
+    vector<array<pair<ll,int>, 4> > bestD(n + 1);
+    vector<int> cntD(n + 1, 0);
+
     for (int B = 2; B <= n; B++) {
         for (int x = 2; x <= n; x++) {
-            if (reach[1][x] && reach[x][B]) bestA[B].push_back({score[x], x});
+            if (reach[1][x] && reach[x][B]) {
+                pair<ll,int> cur(score[x], x);
+                int c = cntA[B];
+                if (c < 3) {
+                    bestA[B][c] = cur;
+                    cntA[B] = c + 1;
+                    int j = c;
+                    while (j > 0 && bestA[B][j - 1].first < bestA[B][j].first) {
+                        swap(bestA[B][j - 1], bestA[B][j]); j--;
+                    }
+                } else if (cur.first > bestA[B][2].first) {
+                    bestA[B][2] = cur;
+                    int j = 2;
+                    while (j > 0 && bestA[B][j - 1].first < bestA[B][j].first) {
+                        swap(bestA[B][j - 1], bestA[B][j]); j--;
+                    }
+                }
+            }
         }
-        sort(bestA[B].rbegin(), bestA[B].rend());
-        if (bestA[B].size() > 3) bestA[B].resize(3);
     }
     for (int C = 2; C <= n; C++) {
         for (int x = 2; x <= n; x++) {
-            if (reach[C][x] && reach[x][1]) bestD[C].push_back({score[x], x});
+            if (reach[C][x] && reach[x][1]) {
+                pair<ll,int> cur(score[x], x);
+                int c = cntD[C];
+                if (c < 4) {
+                    bestD[C][c] = cur;
+                    cntD[C] = c + 1;
+                    int j = c;
+                    while (j > 0 && bestD[C][j - 1].first < bestD[C][j].first) {
+                        swap(bestD[C][j - 1], bestD[C][j]); j--;
+                    }
+                } else if (cur.first > bestD[C][3].first) {
+                    bestD[C][3] = cur;
+                    int j = 3;
+                    while (j > 0 && bestD[C][j - 1].first < bestD[C][j].first) {
+                        swap(bestD[C][j - 1], bestD[C][j]); j--;
+                    }
+                }
+            }
         }
-        sort(bestD[C].rbegin(), bestD[C].rend());
-        if (bestD[C].size() > 4) bestD[C].resize(4);
     }
 
     ll ans = 0;
@@ -59,18 +98,19 @@ int main() {
         for (int C = 2; C <= n; C++) {
             if (B == C || !reach[B][C]) continue;
             int A = -1;
-            for (auto &p : bestA[B]) {
-                int x = p.second;
+            for (int i = 0; i < cntA[B]; i++) {
+                int x = bestA[B][i].second;
                 if (x != B && x != C) { A = x; break; }
             }
             if (A < 0) continue;
             int D = -1;
-            for (auto &p : bestD[C]) {
-                int x = p.second;
+            for (int i = 0; i < cntD[C]; i++) {
+                int x = bestD[C][i].second;
                 if (x != B && x != C && x != A) { D = x; break; }
             }
             if (D < 0) continue;
-            ans = max(ans, score[A] + score[B] + score[C] + score[D]);
+            ll val = score[A] + score[B] + score[C] + score[D];
+            if (val > ans) ans = val;
         }
     }
     printf("%lld\n", ans);
