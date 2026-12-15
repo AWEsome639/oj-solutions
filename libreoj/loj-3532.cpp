@@ -1,171 +1,226 @@
 #include <bits/stdc++.h>
+#include <cstdio>
 using namespace std;
 
-struct Desc {
-    int lc, rc, cnt, len;
-};
+static char ibuf[1 << 20];
+static size_t ipos = 0, ilen = 0;
+static inline int readInt() {
+    char c;
+    do {
+        if (ipos >= ilen) { ilen = fread(ibuf, 1, sizeof(ibuf), stdin); ipos = 0; if (!ilen) return 0; }
+        c = ibuf[ipos++];
+    } while (c <= ' ');
+    int x = 0;
+    while (c >= '0' && c <= '9') {
+        x = x * 10 + (c - '0');
+        if (ipos >= ilen) { ilen = fread(ibuf, 1, sizeof(ibuf), stdin); ipos = 0; if (!ilen) return x; }
+        c = ibuf[ipos++];
+    }
+    return x;
+}
 
-Desc concat(const Desc& a, const Desc& b) {
+static char obuf[1 << 20];
+static size_t opos = 0;
+static inline void flushOut() { fwrite(obuf, 1, opos, stdout); opos = 0; }
+static inline void putChar(char c) {
+    if (opos == sizeof(obuf)) flushOut();
+    obuf[opos++] = c;
+}
+static inline void writeInt(int x) {
+    char tmp[16]; int t = 0;
+    if (x == 0) { putChar('0'); return; }
+    while (x > 0) { tmp[t++] = char('0' + x % 10); x /= 10; }
+    while (t > 0) putChar(tmp[--t]);
+}
+
+struct Desc { int lc, rc, cnt, len; };
+static inline Desc concatD(const Desc& a, const Desc& b) {
     if (a.len == 0) return b;
     if (b.len == 0) return a;
     Desc r;
-    r.lc = a.lc;
-    r.rc = b.rc;
-    r.len = a.len + b.len;
+    r.lc = a.lc; r.rc = b.rc; r.len = a.len + b.len;
     r.cnt = a.cnt + b.cnt + (a.rc == b.lc ? 1 : 0);
     return r;
 }
 
-Desc rev(const Desc& a) {
-    Desc r = a;
-    swap(r.lc, r.rc);
-    return r;
-}
+int S, LG;
+vector<int> slc, src, scnt, slazy, slen;
 
-int n, m;
-vector<vector<int>> adj;
-vector<int> par, dep, sz, heavy, hd, pos;
-int cur;
-
-vector<int> lc, rc, cnt, lazy;
-
-void pull(int o) {
-    lc[o] = lc[o << 1];
-    rc[o] = rc[o << 1 | 1];
-    cnt[o] = cnt[o << 1] + cnt[o << 1 | 1] + (rc[o << 1] == lc[o << 1 | 1] ? 1 : 0);
-}
-
-void apply(int o, int l, int r, int c) {
-    lc[o] = rc[o] = c;
-    cnt[o] = (l == r) ? 0 : (r - l);
-    lazy[o] = c;
-}
-
-void push(int o, int l, int r) {
-    if (lazy[o] >= 0) {
-        int mid = (l + r) >> 1;
-        apply(o << 1, l, mid, lazy[o]);
-        apply(o << 1 | 1, mid + 1, r, lazy[o]);
-        lazy[o] = -1;
+inline void pull(int k) {
+    int l = k << 1, r = l | 1;
+    if (slen[l] == 0) {
+        slc[k] = slc[r]; src[k] = src[r]; scnt[k] = scnt[r];
+    } else if (slen[r] == 0) {
+        slc[k] = slc[l]; src[k] = src[l]; scnt[k] = scnt[l];
+    } else {
+        slc[k] = slc[l]; src[k] = src[r];
+        scnt[k] = scnt[l] + scnt[r] + (src[l] == slc[r] ? 1 : 0);
     }
 }
-
-void build(int o, int l, int r) {
-    lazy[o] = -1;
-    if (l == r) {
-        lc[o] = rc[o] = l + 1;
-        cnt[o] = 0;
-        return;
-    }
-    int mid = (l + r) >> 1;
-    build(o << 1, l, mid);
-    build(o << 1 | 1, mid + 1, r);
-    pull(o);
+inline void applyNode(int k, int c) {
+    slc[k] = src[k] = c;
+    scnt[k] = slen[k] > 0 ? slen[k] - 1 : 0;
+    if (k < S) slazy[k] = c;
 }
-
-void update(int o, int l, int r, int ql, int qr, int c) {
-    if (ql <= l && r <= qr) { apply(o, l, r, c); return; }
-    push(o, l, r);
-    int mid = (l + r) >> 1;
-    if (ql <= mid) update(o << 1, l, mid, ql, qr, c);
-    if (qr > mid) update(o << 1 | 1, mid + 1, r, ql, qr, c);
-    pull(o);
-}
-
-Desc query(int o, int l, int r, int ql, int qr) {
-    if (ql <= l && r <= qr) {
-        Desc d;
-        d.lc = lc[o]; d.rc = rc[o]; d.cnt = cnt[o]; d.len = r - l + 1;
-        return d;
-    }
-    push(o, l, r);
-    int mid = (l + r) >> 1;
-    if (qr <= mid) return query(o << 1, l, mid, ql, qr);
-    if (ql > mid) return query(o << 1 | 1, mid + 1, r, ql, qr);
-    return concat(query(o << 1, l, mid, ql, qr), query(o << 1 | 1, mid + 1, r, ql, qr));
-}
-
-int dfs1(int u, int p) {
-    par[u] = p;
-    sz[u] = 1;
-    int best = 0;
-    for (int v : adj[u]) {
-        if (v == p) continue;
-        dep[v] = dep[u] + 1;
-        sz[u] += dfs1(v, u);
-        if (sz[v] > best) { best = sz[v]; heavy[u] = v; }
-    }
-    return sz[u];
-}
-
-void dfs2(int u, int h) {
-    hd[u] = h;
-    pos[u] = ++cur;
-    if (heavy[u]) dfs2(heavy[u], h);
-    for (int v : adj[u]) {
-        if (v == par[u] || v == heavy[u]) continue;
-        dfs2(v, v);
+inline void pushDown(int k) {
+    int c = slazy[k];
+    if (c >= 0) {
+        applyNode(k << 1, c);
+        applyNode(k << 1 | 1, c);
+        slazy[k] = -1;
     }
 }
-
-void pathUpdate(int a, int b, int c) {
-    while (hd[a] != hd[b]) {
-        if (dep[hd[a]] < dep[hd[b]]) swap(a, b);
-        update(1, 1, n, pos[hd[a]], pos[a], c);
-        a = par[hd[a]];
+inline void rangeAssign(int l, int r, int c) {
+    l += S; r += S;
+    int l0 = l, r0 = r;
+    for (int i = LG; i > 0; --i) {
+        if (((l0 >> i) << i) != l0) pushDown(l0 >> i);
+        if (((r0 >> i) << i) != r0) pushDown((r0 - 1) >> i);
     }
-    if (dep[a] > dep[b]) swap(a, b);
-    update(1, 1, n, pos[a], pos[b], c);
-}
-
-int pathQuery(int a, int b) {
-    Desc L = {0, 0, 0, 0}, R = {0, 0, 0, 0};
-    while (hd[a] != hd[b]) {
-        if (dep[hd[a]] < dep[hd[b]]) { swap(a, b); swap(L, R); }
-        Desc d = query(1, 1, n, pos[hd[a]], pos[a]);
-        L = concat(d, L);
-        a = par[hd[a]];
+    while (l < r) {
+        if (l & 1) applyNode(l++, c);
+        if (r & 1) applyNode(--r, c);
+        l >>= 1; r >>= 1;
     }
-    if (dep[a] > dep[b]) { swap(a, b); swap(L, R); }
-    Desc mid = query(1, 1, n, pos[a], pos[b]);
-    Desc res = concat(concat(rev(L), mid), R);
-    return res.cnt;
+    for (int i = 1; i <= LG; ++i) {
+        if (((l0 >> i) << i) != l0) pull(l0 >> i);
+        if (((r0 >> i) << i) != r0) pull((r0 - 1) >> i);
+    }
 }
+inline Desc rangeQuery(int l, int r) {
+    l += S; r += S;
+    int l0 = l, r0 = r;
+    for (int i = LG; i > 0; --i) {
+        if (((l0 >> i) << i) != l0) pushDown(l0 >> i);
+        if (((r0 >> i) << i) != r0) pushDown((r0 - 1) >> i);
+    }
+    Desc left = {-1, -1, 0, 0}, right = {-1, -1, 0, 0};
+    while (l < r) {
+        if (l & 1) {
+            Desc d = {slc[l], src[l], scnt[l], slen[l]};
+            left = concatD(left, d);
+            ++l;
+        }
+        if (r & 1) {
+            --r;
+            Desc d = {slc[r], src[r], scnt[r], slen[r]};
+            right = concatD(d, right);
+        }
+        l >>= 1; r >>= 1;
+    }
+    return concatD(left, right);
+}
+static inline Desc revD(Desc a) { swap(a.lc, a.rc); return a; }
 
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-    int T;
-    cin >> T;
+    if (!freopen("edge.in", "r", stdin)) return 0;
+    if (!freopen("edge.out", "w", stdout)) return 0;
+    LG = 1;
+    while ((1 << LG) < 200000) ++LG;
+    // S will be computed per test; LG is log2(S).
+    int T = readInt();
     while (T--) {
-        cin >> n >> m;
-        adj.assign(n + 1, {});
-        par.assign(n + 1, 0); dep.assign(n + 1, 0); sz.assign(n + 1, 0);
-        heavy.assign(n + 1, 0); hd.assign(n + 1, 0); pos.assign(n + 1, 0);
+        int n = readInt(), m = readInt();
+        if (n <= 0) continue;
+
+        vector<int> head(n + 1, -1), to(2 * n + 2), nxt(2 * n + 2);
+        int ec = 0;
+        auto addEdge = [&](int u, int v) {
+            to[ec] = v; nxt[ec] = head[u]; head[u] = ec++;
+        };
         for (int i = 1; i < n; ++i) {
-            int u, v;
-            cin >> u >> v;
-            adj[u].push_back(v);
-            adj[v].push_back(u);
+            int u = readInt(), v = readInt();
+            addEdge(u, v); addEdge(v, u);
         }
-        cur = 0;
-        dfs1(1, 0);
-        dfs2(1, 1);
-        lc.assign(4 * n + 5, 0); rc.assign(4 * n + 5, 0);
-        cnt.assign(4 * n + 5, 0); lazy.assign(4 * n + 5, -1);
-        build(1, 1, n);
-        int color = 0;
+
+        vector<int> par(n + 1, 0), dep(n + 1, 0), sz(n + 1, 0), heavy(n + 1, 0), top(n + 1, 0), pos(n + 1, 0);
+        vector<int> order;
+        order.reserve(n);
+        order.push_back(1);
+        for (size_t i = 0; i < order.size(); ++i) {
+            int u = order[i];
+            for (int e = head[u]; e != -1; e = nxt[e]) {
+                int v = to[e];
+                if (v == par[u]) continue;
+                par[v] = u;
+                dep[v] = dep[u] + 1;
+                order.push_back(v);
+            }
+        }
+        for (int i = n - 1; i >= 0; --i) {
+            int u = order[i];
+            sz[u] = 1;
+            int best = 0, hv = 0;
+            for (int e = head[u]; e != -1; e = nxt[e]) {
+                int v = to[e];
+                if (par[v] != u) continue;
+                sz[u] += sz[v];
+                if (sz[v] > best) { best = sz[v]; hv = v; }
+            }
+            heavy[u] = hv;
+        }
+        vector<pair<int,int>> stk;
+        stk.reserve(n);
+        stk.push_back(make_pair(1, 1));
+        int cur = 0;
+        while (!stk.empty()) {
+            int start = stk.back().first, h = stk.back().second;
+            stk.pop_back();
+            for (int u = start; u != 0; u = heavy[u]) {
+                top[u] = h;
+                pos[u] = cur++;
+                for (int e = head[u]; e != -1; e = nxt[e]) {
+                    int v = to[e];
+                    if (par[v] == u && v != heavy[u]) stk.push_back(make_pair(v, v));
+                }
+            }
+        }
+
+        S = 1; int lg = 0;
+        while (S < n) { S <<= 1; ++lg; }
+        LG = lg;
+        slc.assign(2 * S, -1); src.assign(2 * S, -1); scnt.assign(2 * S, 0);
+        slen.assign(2 * S, 0); slazy.assign(S, -1);
+        for (int i = 0; i < n; ++i) {
+            int k = S + i;
+            slen[k] = 1;
+            int c = i + 1;
+            slc[k] = src[k] = c;
+        }
+        for (int k = S - 1; k >= 1; --k) {
+            int l = k << 1, r = l | 1;
+            slen[k] = slen[l] + slen[r];
+            pull(k);
+        }
+
+        int color = n;
         while (m--) {
-            int op, a, b;
-            cin >> op >> a >> b;
+            int op = readInt(), a = readInt(), b = readInt();
             if (op == 1) {
                 ++color;
-                pathUpdate(a, b, color);
+                while (top[a] != top[b]) {
+                    if (dep[top[a]] < dep[top[b]]) swap(a, b);
+                    rangeAssign(pos[top[a]], pos[a] + 1, color);
+                    a = par[top[a]];
+                }
+                if (dep[a] > dep[b]) swap(a, b);
+                rangeAssign(pos[a], pos[b] + 1, color);
             } else {
-                cout << pathQuery(a, b) << "\n";
+                Desc L = {-1, -1, 0, 0}, R = {-1, -1, 0, 0};
+                while (top[a] != top[b]) {
+                    if (dep[top[a]] < dep[top[b]]) { swap(a, b); swap(L, R); }
+                    Desc d = rangeQuery(pos[top[a]], pos[a] + 1);
+                    L = concatD(d, L);
+                    a = par[top[a]];
+                }
+                if (dep[a] > dep[b]) { swap(a, b); swap(L, R); }
+                Desc mid = rangeQuery(pos[a], pos[b] + 1);
+                Desc res = concatD(concatD(revD(L), mid), R);
+                writeInt(res.cnt);
+                putChar('\n');
             }
         }
     }
+    flushOut();
     return 0;
 }
-// Time: O((n+m) log^2 n), Memory: O(n)
