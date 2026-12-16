@@ -1,40 +1,69 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+static const int BUFSZ = 1 << 20;
+static char ibuf[BUFSZ];
+static int ipos = 0, ilen = 0;
+static inline int gc() {
+    if (ipos >= ilen) { ilen = (int)fread(ibuf, 1, BUFSZ, stdin); ipos = 0; if (ilen <= 0) return EOF; }
+    return ibuf[ipos++];
+}
+static inline int readInt() {
+    int c; do { c = gc(); } while (c <= ' ' && c != EOF);
+    int x = 0;
+    while (c >= '0' && c <= '9') { x = x * 10 + (c - '0'); c = gc(); }
+    return x;
+}
+
 int main() {
-    int n;
-    scanf("%d", &n);
-    vector<int> fa(n + 1, 0), v(n + 1, 0), cap(n + 1, 0);
-    int rt = 0;
+    int n = readInt();
+    vector<int> v(n + 1), head(n + 1, -1), nxts(n + 1, -1);
+    int root = 0;
     for (int i = 1; i <= n; i++) {
-        scanf("%d %d", &fa[i], &v[i]);
-        if (fa[i] == i) { fa[i] = 0; rt = i; }
+        int p = readInt(), z = readInt();
+        v[i] = z;
+        if (p == i) root = i;
+        else { nxts[i] = head[p]; head[p] = i; }
     }
-
+    if (v[root] == 0) v[root] = n;
+    vector<char> used(n + 1, 0);
+    for (int i = 1; i <= n; i++) if (v[i] > 0) used[v[i]] = 1;
     vector<int> mx(n + 1, 0);
-    for (int i = 1; i <= n; i++) mx[i] = i;
-    for (int i = 1; i <= n; i++) if (v[i] > 0) mx[v[i]] = 0;
-    for (int i = 1; i <= n; i++) if (mx[i] != i) mx[i] = mx[i - 1];
+    for (int i = 1; i <= n; i++) mx[i] = used[i] ? mx[i - 1] : i;
 
-    for (int i = 1; i <= n; i++) {
-        if (v[i] > 0) continue;
-        if (fa[i] == 0) cap[i] = n;
-        else if (v[fa[i]] > 0) cap[i] = mx[v[fa[i]] - 1];
-        else cap[i] = mx[cap[fa[i]] - 1];
+    vector<int> cap(n + 1, 0), headCap(n + 1, -1), nextCap(n + 1, -1), cntCap(n + 1, 0);
+    vector<int> q(n + 1);
+    int qh = 0, qt = 0;
+    q[qt++] = root;
+    while (qh < qt) {
+        int u = q[qh++];
+        int up = (v[u] > 0) ? v[u] : cap[u];
+        for (int c = head[u]; c != -1; c = nxts[c]) {
+            if (v[c] == 0) {
+                cap[c] = mx[up - 1];
+                nextCap[c] = headCap[cap[c]];
+                headCap[cap[c]] = c;
+                cntCap[cap[c]]++;
+            }
+            q[qt++] = c;
+        }
     }
-
-    vector<vector<int>> byCap(n + 1);
-    for (int i = 1; i <= n; i++) if (v[i] == 0) byCap[cap[i]].push_back(i);
-
-    int sum = 0;
+    int tmp = 0;
     for (int i = 1; i <= n; i++) {
-        if (mx[i] != i) { sum++; continue; }
-        int cnt = (int)byCap[i].size();
-        if (cnt == 1 && sum == i - 1) v[byCap[i][0]] = i;
-        sum += cnt;
+        if (!used[i]) tmp++;
+        if (cntCap[i] && tmp == 1) v[headCap[i]] = i;
+        tmp -= cntCap[i];
     }
-
-    for (int i = 1; i <= n; i++) printf("%d\n", v[i]);
+    string out;
+    out.reserve((size_t)n * 8 + 16);
+    for (int i = 1; i <= n; i++) {
+        int val = v[i];
+        char buf[16]; int l = 0;
+        if (val == 0) buf[l++] = '0';
+        while (val > 0) { buf[l++] = char('0' + val % 10); val /= 10; }
+        while (l--) out.push_back(buf[l]);
+        out.push_back('\n');
+    }
+    fwrite(out.data(), 1, out.size(), stdout);
     return 0;
 }
-// Time: O(n), Memory: O(n)

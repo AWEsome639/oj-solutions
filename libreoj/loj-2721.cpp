@@ -21,8 +21,10 @@ ll modinv(ll a, ll m) {
 }
 
 int main() {
+    freopen("dragon.in", "r", stdin);
+    freopen("dragon.out", "w", stdout);
     int T;
-    scanf("%d", &T);
+    if (scanf("%d", &T) != 1) return 0;
     while (T--) {
         int n, m;
         scanf("%d %d", &n, &m);
@@ -52,7 +54,7 @@ int main() {
             if (pp == 1) { r2 = 0; m2 = 1; }
             else {
                 ll inv = modinv(sp % pp, pp);
-                r2 = (ap % pp) * inv % pp;
+                r2 = (ll)((__int128)(ap % pp) * inv % pp);
                 m2 = pp;
             }
             low = max(low, (a[i] + s - 1) / s);
@@ -64,7 +66,7 @@ int main() {
             ll M1 = M / gg, M2 = m2 / gg;
             ll t = ((diff / gg) % M2 + M2) % M2;
             ll inv = modinv(M1 % M2, M2);
-            ll k = t * inv % M2;
+            ll k = (ll)((__int128)t * inv % M2);
             R = R + M * k;
             M = M1 * m2;
             R = ((R % M) + M) % M;

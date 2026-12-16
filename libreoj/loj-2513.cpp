@@ -1,7 +1,7 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-const long long MOD = 1000000007;
+const long long MOD = 1000000007LL;
 
 long long pw(long long a, long long b) {
     long long r = 1; a %= MOD;
@@ -9,72 +9,85 @@ long long pw(long long a, long long b) {
     return r;
 }
 
-int n, p;
-long long m, k;
-
 int main() {
     int T;
-    scanf("%d", &T);
+    if (scanf("%d", &T) != 1) return 0;
+    vector<long long> inv(1605, 0);
+    inv[1] = 1;
+    for (int i = 2; i < 1605; i++)
+        inv[i] = (MOD - (MOD / i) * inv[MOD % i] % MOD) % MOD;
+
     while (T--) {
+        int n, p;
+        long long m, k;
         scanf("%d %d %lld %lld", &n, &p, &m, &k);
-        if (k == 0) { printf("-1\n"); continue; }
-        vector<long long> d(n + 1, 0);
-        long long q, r, invR;
+        // k=0: no damage ever.  m=0,k=1: from any i<n heal then damage -> i,
+        // from n only drops to n-1; zero is never reached (except excluded n=p=k=1).
+        if (k == 0 || (m == 0 && k <= 1)) { printf("-1\n"); continue; }
         if (m == 0) {
-            if (k <= n) d[k] = 1;
-            q = 1; r = 0;
-        } else {
-            long long invM1 = pw(m + 1, MOD - 2);
-            q = invM1;
-            r = m % MOD * invM1 % MOD;
-            invR = pw(r, MOD - 2);
-            d[0] = pw(r, k);
-            long long lim = min(k, (long long)n);
-            for (long long j = 0; j < lim; j++) {
-                d[j + 1] = d[j] * ((k - j) % MOD) % MOD
-                           * pw(j + 1, MOD - 2) % MOD
-                           * q % MOD * invR % MOD;
+            // deterministic: from i<n heal to i+1 then lose k; from n lose k.
+            vector<long long> E(n + 1, 0);
+            for (int i = 1; i <= n; i++) {
+                long long nxt = (i == n) ? (long long)n : (long long)i + 1;
+                long long after = nxt - k;
+                if (after < 0) after = 0;
+                E[i] = E[(int)after] + 1;
+                if (E[i] >= MOD) E[i] -= MOD;
             }
+            printf("%lld\n", E[p]);
+            continue;
         }
-        vector<vector<long long>> a(n + 1, vector<long long>(n + 2, 0));
-        vector<long long> rhs(n + 1, 1);
-        for (int i = 1; i <= n; i++) {
-            a[i][i] = 1;
-            if (i < n) {
-                a[i][i] = (a[i][i] - (d[0] * r % MOD + d[1] * q % MOD) % MOD + MOD) % MOD;
-                a[i][i + 1] = (a[i][i + 1] - d[0] * q % MOD + MOD) % MOD;
-                int lim = min((long long)i, k);
-                for (int t = 1; t <= lim; t++) {
-                    long long coef = (d[t] * r % MOD + d[t - 1] * q % MOD) % MOD;
-                    a[i][i - t] = (a[i][i - t] - coef + MOD) % MOD;
-                }
-            } else {
-                a[n][n] = (a[n][n] - d[0] + MOD) % MOD;
-                int lim = min((long long)n, k);
-                for (int t = 1; t <= lim; t++) {
-                    a[n][n - t] = (a[n][n - t] - d[t] + MOD) % MOD;
-                }
+        long long q = pw(m + 1, MOD - 2);
+        long long r = m % MOD * q % MOD;
+        long long invR = pw(r, MOD - 2);
+        int lim = (int)min<long long>(k, n);
+        vector<long long> d(lim + 1, 0);
+        d[0] = pw(r, k);
+        long long qr = q * invR % MOD;
+        for (int j = 0; j < lim; j++) {
+            long long t = d[j] * ((k - j) % MOD) % MOD;
+            t = t * inv[j + 1] % MOD;
+            t = t * qr % MOD;
+            d[j + 1] = t;
+        }
+        // f[i] = A[i]*x + B[i], x = f[1], f[0] = 0.
+        vector<long long> A(n + 1, 0), B(n + 1, 0);
+        A[1] = 1; B[1] = 0;
+        long long invqd0 = pw(q * d[0] % MOD, MOD - 2);
+        for (int i = 1; i < n; i++) {
+            int up = (int)min<long long>(k, i);
+            __int128 s1A = 0, s1B = 0, s2A = 0, s2B = 0;
+            for (int t = 1; t <= up; t++) {
+                long long dt = d[t];
+                s1A += (__int128)dt * A[i - t];
+                s1B += (__int128)dt * B[i - t];
+                s2A += (__int128)dt * A[i + 1 - t];
+                s2B += (__int128)dt * B[i + 1 - t];
             }
+            long long S1A = (long long)(s1A % MOD);
+            long long S1B = (long long)(s1B % MOD);
+            long long S2A = (long long)(s2A % MOD);
+            long long S2B = (long long)(s2B % MOD);
+            long long eqA = (r * ((d[0] * A[i] + S1A) % MOD) + q * S2A) % MOD;
+            long long nA = (A[i] - eqA) % MOD; if (nA < 0) nA += MOD;
+            A[i + 1] = nA * invqd0 % MOD;
+            long long eqB = (r * ((d[0] * B[i] % MOD + S1B) % MOD) + q * S2B) % MOD;
+            long long nB = (B[i] - 1 - eqB) % MOD; if (nB < 0) nB += MOD;
+            B[i + 1] = nB * invqd0 % MOD;
         }
-        // banded elimination, row i keeps columns i, i+1
-        for (int i = 1; i <= n; i++) {
-            long long inv = pw(a[i][i], MOD - 2);
-            for (int j = i + 1; j <= n; j++) {
-                if (a[j][i] == 0) continue;
-                long long f = a[j][i] * inv % MOD;
-                for (int kk = i; kk <= min(i + 1, n); kk++)
-                    a[j][kk] = (a[j][kk] - f * a[i][kk] % MOD + MOD) % MOD;
-                rhs[j] = (rhs[j] - f * rhs[i] % MOD + MOD) % MOD;
-            }
+        int up = (int)min<long long>(k, n - 1);
+        __int128 ca = 0, cb = 0;
+        for (int t = 0; t <= up; t++) {
+            ca += (__int128)d[t] * A[n - t];
+            cb += (__int128)d[t] * B[n - t];
         }
-        vector<long long> E(n + 1, 0);
-        E[n] = rhs[n] * pw(a[n][n], MOD - 2) % MOD;
-        for (int i = n - 1; i >= 1; i--) {
-            long long v = (rhs[i] - a[i][i + 1] * E[i + 1] % MOD + MOD) % MOD;
-            E[i] = v * pw(a[i][i], MOD - 2) % MOD;
-        }
-        printf("%lld\n", E[p]);
+        long long cnA = (long long)(ca % MOD);
+        long long cnB = (long long)(cb % MOD);
+        long long den = (A[n] - cnA) % MOD; if (den < 0) den += MOD;
+        long long rhs = (1 + cnB - B[n]) % MOD; if (rhs < 0) rhs += MOD;
+        long long x = rhs * pw(den, MOD - 2) % MOD;
+        long long ans = (A[p] * x + B[p]) % MOD;
+        printf("%lld\n", ans);
     }
     return 0;
 }
-// Time: O(T n^2), Memory: O(n^2)

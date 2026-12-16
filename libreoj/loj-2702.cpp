@@ -1,105 +1,103 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-int n, m;
-vector<long long> P;
-vector<vector<pair<int,long long>>> adj;
-vector<int> parity;
-vector<long long> beta;
-vector<bool> vis;
-
-long long gcdll(long long a, long long b) { while (b) { long long t = a % b; a = b; b = t; } return a; }
+static const int BUFSZ = 1 << 20;
+static char ibuf[BUFSZ];
+static int ipos = 0, ilen = 0;
+static inline int gc() {
+    if (ipos >= ilen) { ilen = (int)fread(ibuf, 1, BUFSZ, stdin); ipos = 0; if (ilen <= 0) return EOF; }
+    return ibuf[ipos++];
+}
+static inline int readInt() {
+    int c; do { c = gc(); } while (c <= ' ' && c != EOF);
+    int s = 1; if (c == '-') { s = -1; c = gc(); }
+    int x = 0;
+    while (c >= '0' && c <= '9') { x = x * 10 + (c - '0'); c = gc(); }
+    return x * s;
+}
 
 int main() {
-    scanf("%d %d", &n, &m);
-    P.resize(n + 1);
-    adj.resize(n + 1);
-    parity.assign(n + 1, 0);
-    beta.assign(n + 1, 0);
-    vis.assign(n + 1, false);
-    for (int i = 1; i <= n; i++) scanf("%lld", &P[i]);
-    for (int i = 0; i < m; i++) {
-        int u, v; long long b;
-        scanf("%d %d %lld", &u, &v, &b);
-        adj[u].push_back({v, b});
-        adj[v].push_back({u, b});
-    }
+    int n = readInt(), m = readInt();
+    vector<int> p(n + 1);
     long long totalP = 0;
-    for (int i = 1; i <= n; i++) totalP += P[i];
+    for (int i = 1; i <= n; i++) { p[i] = readInt(); totalP += p[i]; }
 
-    long long globalLo = LLONG_MIN, globalHi = LLONG_MAX;
-    long long fixedT = LLONG_MIN; bool fixed = false;
+    vector<int> head(n + 1, -1);
+    vector<int> to(2 * m), nxt(2 * m), W(m);
+    for (int i = 0; i < m; i++) {
+        int u = readInt(), v = readInt(), b = readInt();
+        W[i] = b;
+        to[2 * i] = v; nxt[2 * i] = head[u]; head[u] = 2 * i;
+        to[2 * i + 1] = u; nxt[2 * i + 1] = head[v]; head[v] = 2 * i + 1;
+    }
+
+    vector<char> vis(n + 1, 0);
+    vector<int> parity(n + 1, 0);
+    vector<long long> beta(n + 1, 0);
+    vector<int> q(n + 1);
+
+    long long minSumQTotal = 0, maxSumQTotal = 0;
 
     for (int s = 1; s <= n; s++) {
         if (vis[s]) continue;
-        queue<int> q;
-        q.push(s); vis[s] = true; parity[s] = 0; beta[s] = 0;
-        while (!q.empty()) {
-            int u = q.front(); q.pop();
-            for (auto &e : adj[u]) {
-                int v = e.first; long long b = e.second;
-                long long val = b - beta[u];
+        int qh = 0, qt = 0;
+        q[qt++] = s; vis[s] = 1; parity[s] = 0; beta[s] = 0;
+        long long lo = LLONG_MIN / 4, hi = LLONG_MAX / 4;
+        long long sumBeta[2] = {0, 0};
+        long long cnt[2] = {0, 0};
+        bool fixed = false;
+        long long fixedT = 0;
+        bool bad = false;
+        while (qh < qt && !bad) {
+            int u = q[qh++];
+            int su = parity[u] == 0 ? 1 : -1;
+            long long bu = beta[u];
+            long long lu, hu;
+            if (parity[u] == 0) { lu = -bu; hu = (long long)p[u] - bu; }
+            else { lu = bu - p[u]; hu = bu; }
+            if (lu > lo) lo = lu;
+            if (hu < hi) hi = hu;
+            if (lo > hi) { bad = true; break; }
+            sumBeta[parity[u]] += bu;
+            cnt[parity[u]]++;
+            for (int a = head[u]; a != -1; a = nxt[a]) {
+                int v = to[a];
+                int e = a >> 1;
+                long long b = W[e];
                 if (!vis[v]) {
-                    vis[v] = true;
+                    vis[v] = 1;
                     parity[v] = parity[u] ^ 1;
-                    beta[v] = val;
-                    q.push(v);
+                    beta[v] = b - bu;
+                    q[qt++] = v;
+                } else if (parity[v] != parity[u]) {
+                    if (bu + beta[v] != b) { bad = true; break; }
                 } else {
-                    if (parity[v] == parity[u]) {
-                        // odd cycle: t + beta[u] + t + beta[v] = b  => 2t = b - beta[u]-beta[v]
-                        long long num = b - beta[u] - beta[v];
-                        if (num % 2 != 0) { printf("NIE\n"); return 0; }
-                        long long t = num / 2;
-                        if (!fixed) { fixed = true; fixedT = t; }
-                        else if (fixedT != t) { printf("NIE\n"); return 0; }
-                    }
+                    // q_u + q_v = bu + bv + 2*su*t = b
+                    long long num = (long long)su * (b - bu - beta[v]);
+                    if (num % 2 != 0) { bad = true; break; }
+                    long long t = num / 2;
+                    if (!fixed) { fixed = true; fixedT = t; }
+                    else if (fixedT != t) { bad = true; break; }
                 }
             }
         }
-    }
-
-    // per-vertex bounds on t
-    for (int u = 1; u <= n; u++) {
-        long long lo, hi;
-        if (parity[u] == 0) {
-            // q = t + beta[u] in [0,P[u]]
-            lo = -beta[u];
-            hi = P[u] - beta[u];
+        if (bad) { printf("NIE\n"); return 0; }
+        long long coef = cnt[0] - cnt[1];
+        long long base = sumBeta[0] + sumBeta[1];
+        if (fixed) {
+            if (fixedT < lo || fixedT > hi) { printf("NIE\n"); return 0; }
+            long long sq = base + coef * fixedT;
+            minSumQTotal += sq;
+            maxSumQTotal += sq;
         } else {
-            // q = beta[u] - t in [0,P[u]]
-            lo = beta[u] - P[u];
-            hi = beta[u];
+            if (lo > hi) { printf("NIE\n"); return 0; }
+            long long s1 = base + coef * lo;
+            long long s2 = base + coef * hi;
+            long long mn = min(s1, s2), mx = max(s1, s2);
+            minSumQTotal += mn;
+            maxSumQTotal += mx;
         }
-        if (lo > hi) { printf("NIE\n"); return 0; }
-        globalLo = max(globalLo, lo);
-        globalHi = min(globalHi, hi);
     }
-
-    if (fixed) {
-        if (fixedT < globalLo || fixedT > globalHi) { printf("NIE\n"); return 0; }
-        long long sumQ = 0;
-        for (int u = 1; u <= n; u++) {
-            long long q = (parity[u] == 0) ? fixedT + beta[u] : beta[u] - fixedT;
-            sumQ += q;
-        }
-        long long dec = totalP - sumQ;
-        printf("%lld %lld\n", dec, dec);
-        return 0;
-    }
-
-    if (globalLo > globalHi) { printf("NIE\n"); return 0; }
-
-    long long sumConst = 0, sideEven = 0, sideOdd = 0;
-    for (int u = 1; u <= n; u++) {
-        if (parity[u] == 0) { sumConst += beta[u]; sideEven++; }
-        else { sumConst += beta[u]; sideOdd++; }
-    }
-    // sumQ = sideEven*t + sideOdd*(beta-t) = (sideEven-sideOdd)t + sumConst
-    long long coef = sideEven - sideOdd;
-    auto sumQAt = [&](long long t) { return sumConst + coef * t; };
-    long long minSumQ = min(sumQAt(globalLo), sumQAt(globalHi));
-    long long maxSumQ = max(sumQAt(globalLo), sumQAt(globalHi));
-    printf("%lld %lld\n", totalP - maxSumQ, totalP - minSumQ);
+    printf("%lld %lld\n", totalP - maxSumQTotal, totalP - minSumQTotal);
     return 0;
 }
-// Time: O(n+m), Memory: O(n+m)
