@@ -12,85 +12,132 @@ vector<ll> divisors(ll x) {
             if (i != x / i) d.push_back(x / i);
         }
     }
+    sort(d.begin(), d.end());
     return d;
 }
 
-ll gcdll(ll a, ll b) { while (b) { ll t = a % b; a = b; b = t; } return a; }
-
-const ll M1 = 1000000007;
-const ll M2 = 1000000009;
-const ll M3 = 998244353;
-
-bool eval_zero(const vector<ll>& a, ll p, ll q, ll M) {
-    int n = (int)a.size() - 1;
-    vector<ll> pp(n + 1), qp(n + 1);
-    pp[0] = 1 % M; qp[0] = 1 % M;
-    for (int i = 1; i <= n; ++i) {
-        pp[i] = pp[i - 1] * ((p % M + M) % M) % M;
-        qp[i] = qp[i - 1] * ((q % M + M) % M) % M;
-    }
-    ll val = 0;
-    for (int i = 0; i <= n; ++i) {
-        ll term = ((a[i] % M) + M) % M;
-        term = term * pp[i] % M;
-        term = term * qp[n - i] % M;
-        val = (val + term) % M;
-    }
-    return val == 0;
+ll gcdll(ll a, ll b) {
+    if (a < 0) a = -a;
+    if (b < 0) b = -b;
+    while (b) { ll t = a % b; a = b; b = t; }
+    return a;
 }
+
+template <ll M>
+ll modpow(ll a, ll e) {
+    ll r = 1 % M;
+    a %= M;
+    if (a < 0) a += M;
+    while (e > 0) {
+        if (e & 1) r = r * a % M;
+        a = a * a % M;
+        e >>= 1;
+    }
+    return r;
+}
+
+template <ll M>
+bool eval_zero(const vector<ll>& b, ll num, ll invden) {
+    ll x = ((num % M) + M) % M;
+    x = x * invden % M;
+    int n = (int)b.size() - 1;
+    ll v = ((b[n] % M) + M) % M;
+    for (int i = n - 1; i >= 0; --i) {
+        v = (v * x + ((b[i] % M) + M) % M) % M;
+    }
+    return v == 0;
+}
+
+const ll M1 = 1000000007LL;
+const ll M2 = 1000000009LL;
+const ll M3 = 998244353LL;
+
+struct Cand {
+    ll num, den;
+    int qi;
+    bool operator<(const Cand& o) const {
+        if (num != o.num) return num < o.num;
+        return den < o.den;
+    }
+};
 
 struct Frac { ll num, den; };
 
 int main() {
     int n;
-    scanf("%d", &n);
+    if (scanf("%d", &n) != 1) return 0;
     vector<ll> a(n + 1);
     for (int i = 0; i <= n; ++i) scanf("%lld", &a[i]);
 
     vector<Frac> roots;
-    // root zero after stripping factors of x
-    while (!a.empty() && a[0] == 0) {
-        roots.push_back({0, 1});
-        a.erase(a.begin());
+    // Strip factors of x: coefficient a[0] is the constant term.
+    int st = 0;
+    bool hasZero = false;
+    while (st <= n && a[st] == 0) {
+        hasZero = true;
+        ++st;
     }
-    if (a.empty()) {
-        printf("0\n");
+    if (hasZero) roots.push_back({0, 1});
+    if (st > n) {
+        // Zero polynomial (not expected under constraints): only 0 reported.
+        printf("%d\n", (int)roots.size());
+        for (size_t i = 0; i < roots.size(); ++i) printf("%lld\n", roots[i].num);
         return 0;
     }
-
-    ll c0 = a[0], cn = a.back();
-    vector<ll> P = divisors(llabs(c0));
-    vector<ll> Q = divisors(llabs(cn));
-
-    set<pair<ll,ll>> seen;
-    for (ll p : P) {
-        for (ll sgn = -1; sgn <= 1; sgn += 2) {
-            ll pp = p * sgn;
-            for (ll q : Q) {
-                ll g = gcdll(llabs(pp), q);
-                ll num = pp / g, den = q / g;
-                if (den < 0) { num = -num; den = -den; }
-                if (seen.count({num, den})) continue;
-                if (eval_zero(a, num, den, M1) &&
-                    eval_zero(a, num, den, M2) &&
-                    eval_zero(a, num, den, M3)) {
-                    seen.insert({num, den});
-                    roots.push_back({num, den});
+    vector<ll> b(a.begin() + st, a.end());
+    int deg = (int)b.size() - 1;
+    if (deg >= 1) {
+        ll c0 = b[0], cn = b.back();
+        if (c0 < 0) c0 = -c0;
+        if (cn < 0) cn = -cn;
+        vector<ll> P = divisors(c0);
+        vector<ll> Q = divisors(cn);
+        int nq = (int)Q.size();
+        vector<ll> inv1(nq), inv2(nq), inv3(nq);
+        for (int j = 0; j < nq; ++j) {
+            inv1[j] = modpow<M1>(Q[j], M1 - 2);
+            inv2[j] = modpow<M2>(Q[j], M2 - 2);
+            inv3[j] = modpow<M3>(Q[j], M3 - 2);
+        }
+        vector<Cand> cand;
+        cand.reserve(2 * P.size() * Q.size());
+        for (size_t ip = 0; ip < P.size(); ++ip) {
+            ll p = P[ip];
+            for (int sgn = 0; sgn < 2; ++sgn) {
+                ll pp = sgn == 0 ? p : -p;
+                for (int jq = 0; jq < nq; ++jq) {
+                    ll q = Q[jq];
+                    ll g = gcdll(pp, q);
+                    ll num = pp / g, den = q / g;
+                    if (den < 0) { num = -num; den = -den; }
+                    // Find index of den in Q via binary search.
+                    int idx = (int)(lower_bound(Q.begin(), Q.end(), den) - Q.begin());
+                    cand.push_back({num, den, idx});
                 }
+            }
+        }
+        sort(cand.begin(), cand.end());
+        for (size_t i = 0; i < cand.size(); ++i) {
+            if (i > 0 && cand[i].num == cand[i - 1].num && cand[i].den == cand[i - 1].den) continue;
+            ll num = cand[i].num;
+            int qi = cand[i].qi;
+            if (eval_zero<M1>(b, num, inv1[qi]) &&
+                eval_zero<M2>(b, num, inv2[qi]) &&
+                eval_zero<M3>(b, num, inv3[qi])) {
+                roots.push_back({num, cand[i].den});
             }
         }
     }
 
     sort(roots.begin(), roots.end(), [](const Frac& x, const Frac& y) {
-        ll l = x.num * y.den, r = y.num * x.den;
+        __int128 l = (__int128)x.num * y.den, r = (__int128)y.num * x.den;
         return l < r;
     });
 
     printf("%d\n", (int)roots.size());
-    for (auto f : roots) {
-        if (f.den == 1) printf("%lld\n", f.num);
-        else printf("%lld/%lld\n", f.num, f.den);
+    for (size_t i = 0; i < roots.size(); ++i) {
+        if (roots[i].den == 1) printf("%lld\n", roots[i].num);
+        else printf("%lld/%lld\n", roots[i].num, roots[i].den);
     }
     return 0;
 }
-// Time: O(n * d(a0) * d(an) * 3), Memory: O(n + d(a0)d(an))

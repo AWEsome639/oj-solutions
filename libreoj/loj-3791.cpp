@@ -10,117 +10,190 @@ ll gcdll(ll a, ll b) {
     return a;
 }
 
-pair<ll,ll> frac(ll num, ll den) {
-    if (den < 0) { num = -num; den = -den; }
-    if (num == 0) return make_pair(0LL, 1LL);
-    ll g = gcdll(num, den);
-    return make_pair(num / g, den / g);
-}
+struct Key {
+    ll v[6];
+    bool operator==(const Key& o) const {
+        for (int i = 0; i < 6; i++) if (v[i] != o.v[i]) return false;
+        return true;
+    }
+};
 
-struct Edge { ll dx, dy; };
+struct KeyHash {
+    size_t operator()(const Key& k) const {
+        unsigned long long h = 1469598103934665603ULL;
+        for (int i = 0; i < 6; i++) {
+            unsigned long long x = (unsigned long long)k.v[i];
+            h ^= x + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+            h *= 1099511628211ULL;
+        }
+        return (size_t)h;
+    }
+};
 
 struct Coder {
-    map<tuple<ll,ll,ll,ll,ll,ll>, int> mp;
-    int getId(ll r1, ll r2, ll c1, ll c2, ll d1, ll d2) {
-        auto t = make_tuple(r1, r2, c1, c2, d1, d2);
-        auto it = mp.find(t);
+    unordered_map<Key, int, KeyHash> mp;
+    vector<Key> keys;
+    int getId(const Key& k) {
+        unordered_map<Key, int, KeyHash>::iterator it = mp.find(k);
         if (it != mp.end()) return it->second;
-        int id = (int)mp.size();
-        mp[t] = id;
+        int id = (int)keys.size();
+        mp.insert(make_pair(k, id));
+        keys.push_back(k);
         return id;
     }
 };
 
-vector<Edge> edges(const vector<pair<ll,ll>>& pts) {
-    vector<Edge> e;
-    for (int i = 0; i + 1 < (int)pts.size(); i++) {
-        e.push_back({pts[i+1].first - pts[i].first, pts[i+1].second - pts[i].second});
-    }
-    return e;
+static inline void normFrac(ll num, ll den, ll& on, ll& od) {
+    if (den < 0) { num = -num; den = -den; }
+    if (num == 0) { on = 0; od = 1; return; }
+    ll g = gcdll(num, den);
+    on = num / g; od = den / g;
 }
 
-vector<int> encode(const vector<Edge>& e, Coder& c, bool reflect) {
+// Encode consecutive edge pairs of a point sequence into symbol ids.
+vector<int> encodeSeq(const vector<pair<ll,ll> >& pts, Coder& c) {
     vector<int> res;
-    for (int i = 0; i + 1 < (int)e.size(); i++) {
-        ll ax = e[i].dx, ay = e[i].dy;
-        ll bx = e[i+1].dx, by = e[i+1].dy;
-        ll La = ax*ax + ay*ay;
-        ll Lb = bx*bx + by*by;
-        ll cross = ax*by - ay*bx;
-        ll dot = ax*bx + ay*by;
-        if (reflect) cross = -cross;
-        pair<ll,ll> r = frac(Lb, La);
-        pair<ll,ll> cfr = frac(cross, La);
-        pair<ll,ll> dfr = frac(dot, La);
-        res.push_back(c.getId(r.first, r.second, cfr.first, cfr.second, dfr.first, dfr.second));
+    int k = (int)pts.size();
+    if (k < 3) return res;
+    res.reserve(k - 2);
+    ll pdx = pts[1].first - pts[0].first, pdy = pts[1].second - pts[0].second;
+    ll pLa = pdx * pdx + pdy * pdy;
+    for (int i = 1; i + 1 < k; i++) {
+        ll adx = pdx, ady = pdy, La = pLa;
+        ll bdx = pts[i+1].first - pts[i].first;
+        ll bdy = pts[i+1].second - pts[i].second;
+        ll Lb = bdx * bdx + bdy * bdy;
+        ll cross = adx * bdy - ady * bdx;
+        ll dot = adx * bdx + ady * bdy;
+        Key key;
+        normFrac(Lb, La, key.v[0], key.v[1]);
+        normFrac(cross, La, key.v[2], key.v[3]);
+        normFrac(dot, La, key.v[4], key.v[5]);
+        res.push_back(c.getId(key));
+        pdx = bdx; pdy = bdy; pLa = Lb;
     }
     return res;
 }
 
-vector<int> kmpFail(const vector<int>& p) {
-    int n = (int)p.size();
-    vector<int> f(n, 0);
-    for (int i = 1; i < n; i++) {
-        int j = f[i-1];
-        while (j > 0 && p[i] != p[j]) j = f[j-1];
-        if (p[i] == p[j]) j++;
-        f[i] = j;
-    }
-    return f;
-}
+struct Node {
+    unordered_map<int, int> nx;
+    int fail;
+    ll cnt;
+    Node() : fail(0), cnt(0) {}
+};
 
-void collectMatches(const vector<int>& text, const vector<int>& pat,
-                     vector<char>& hit) {
-    if (pat.empty()) {
-        for (int i = 0; i < (int)text.size() + 1; i++) hit[i] = 1;
-        return;
-    }
-    vector<int> f = kmpFail(pat);
-    int j = 0;
-    for (int i = 0; i < (int)text.size(); i++) {
-        while (j > 0 && text[i] != pat[j]) j = f[j-1];
-        if (text[i] == pat[j]) j++;
-        if (j == (int)pat.size()) {
-            int start = i - j + 1;
-            hit[start] = 1;
-            j = f[j-1];
+vector<Node> tr;
+
+int insertSeq(const vector<int>& s) {
+    int v = 0;
+    for (size_t i = 0; i < s.size(); i++) {
+        int ch = s[i];
+        unordered_map<int, int>::iterator it = tr[v].nx.find(ch);
+        if (it == tr[v].nx.end()) {
+            int u = (int)tr.size();
+            tr[v].nx.insert(make_pair(ch, u));
+            tr.push_back(Node());
+            v = u;
+        } else {
+            v = it->second;
         }
     }
+    return v;
 }
 
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
     int n, m;
-    cin >> n >> m;
-    vector<vector<pair<ll,ll>>> pats(m);
+    if (!(cin >> n >> m)) return 0;
+    vector<vector<pair<ll,ll> > > pats(m);
     for (int i = 0; i < m; i++) {
         int k; cin >> k;
         pats[i].resize(k);
         for (int j = 0; j < k; j++) cin >> pats[i][j].first >> pats[i][j].second;
     }
-    vector<pair<ll,ll>> target(n);
+    vector<pair<ll,ll> > target(n);
     for (int i = 0; i < n; i++) cin >> target[i].first >> target[i].second;
 
-    Coder c;
-    vector<Edge> te = edges(target);
-    vector<int> tcode = encode(te, c, false);
+    Coder coder;
+    tr.clear();
+    tr.reserve(1024);
+    tr.push_back(Node());
+
+    vector<int> end1(m, -1), end2(m, -1);
+    for (int i = 0; i < m; i++) {
+        int k = (int)pats[i].size();
+        if (k < 3) continue;
+        vector<int> seq = encodeSeq(pats[i], coder);
+        // reflected sequence: negate the cross component of every symbol
+        vector<int> refseq(seq.size());
+        for (size_t j = 0; j < seq.size(); j++) {
+            Key kk = coder.keys[seq[j]];
+            kk.v[2] = -kk.v[2];
+            refseq[j] = coder.getId(kk);
+        }
+        end1[i] = insertSeq(seq);
+        end2[i] = insertSeq(refseq);
+    }
+
+    // Build failure links (BFS).
+    vector<int> order;
+    order.reserve(tr.size() + 1);
+    vector<int> q;
+    for (unordered_map<int,int>::iterator it = tr[0].nx.begin(); it != tr[0].nx.end(); ++it) {
+        tr[it->second].fail = 0;
+        q.push_back(it->second);
+    }
+    for (size_t qi = 0; qi < q.size(); qi++) {
+        int v = q[qi];
+        order.push_back(v);
+        for (unordered_map<int,int>::iterator it = tr[v].nx.begin(); it != tr[v].nx.end(); ++it) {
+            int ch = it->first, u = it->second;
+            int f = tr[v].fail;
+            while (f) {
+                unordered_map<int,int>::iterator jt = tr[f].nx.find(ch);
+                if (jt != tr[f].nx.end()) break;
+                f = tr[f].fail;
+            }
+            unordered_map<int,int>::iterator jt = tr[f].nx.find(ch);
+            if (jt != tr[f].nx.end()) tr[u].fail = jt->second;
+            else tr[u].fail = 0;
+            q.push_back(u);
+        }
+    }
+
+    // Scan target text symbols through the automaton.
+    vector<int> tseq = encodeSeq(target, coder);
+    int state = 0;
+    for (size_t i = 0; i < tseq.size(); i++) {
+        int ch = tseq[i];
+        while (state) {
+            if (tr[state].nx.find(ch) != tr[state].nx.end()) break;
+            state = tr[state].fail;
+        }
+        unordered_map<int,int>::iterator it = tr[state].nx.find(ch);
+        if (it != tr[state].nx.end()) state = it->second;
+        else state = 0;
+        tr[state].cnt++;
+    }
+
+    // Propagate counts along failure links, deepest first.
+    for (int i = (int)order.size() - 1; i >= 0; i--) {
+        int v = order[i];
+        tr[tr[v].fail].cnt += tr[v].cnt;
+    }
 
     for (int i = 0; i < m; i++) {
         int k = (int)pats[i].size();
-        if (k == 1) { cout << n << "\n"; continue; }
-        if (k == 2) { cout << n - 1 << "\n"; continue; }
-        vector<Edge> pe = edges(pats[i]);
-        vector<int> pn = encode(pe, c, false);
-        vector<int> pr = encode(pe, c, true);
-        int slots = n - 1;
-        vector<char> hit(slots, 0);
-        collectMatches(tcode, pn, hit);
-        collectMatches(tcode, pr, hit);
-        int ans = 0;
-        for (int x = 0; x < slots; x++) ans += hit[x];
-        cout << ans << "\n";
+        if (k == 1) {
+            cout << n << "\n";
+        } else if (k == 2) {
+            cout << (n >= 2 ? n - 1 : 0) << "\n";
+        } else {
+            ll ans = tr[end1[i]].cnt;
+            if (end2[i] != end1[i]) ans += tr[end2[i]].cnt;
+            cout << ans << "\n";
+        }
     }
     return 0;
 }
-// Time: O((n + total pattern length) * log), Memory: O(n + total pattern length)
