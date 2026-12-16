@@ -1,6 +1,27 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+static const int BUFSIZE = 1 << 20;
+static char fbuf[BUFSIZE];
+static int bufPos = 0, bufLen = 0;
+static inline int gc() {
+    if (bufPos >= bufLen) {
+        bufLen = (int)fread(fbuf, 1, BUFSIZE, stdin);
+        bufPos = 0;
+        if (bufLen <= 0) return -1;
+    }
+    return fbuf[bufPos++];
+}
+static inline int readInt() {
+    int c;
+    do { c = gc(); } while (c <= ' ' && c != -1);
+    int sign = 1;
+    if (c == '-') { sign = -1; c = gc(); }
+    int x = 0;
+    while (c >= '0' && c <= '9') { x = x * 10 + (c - '0'); c = gc(); }
+    return x * sign;
+}
+
 int N;
 vector<int> a;
 deque<int> dL, dR;
@@ -65,25 +86,25 @@ bool solveFirst(int side) {
 }
 
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-    int T; cin >> T;
+    freopen("palin.in", "r", stdin);
+    freopen("palin.out", "w", stdout);
+    int T = readInt();
+    string out;
     while (T--) {
-        int n; cin >> n;
+        int n = readInt();
         N = 2 * n;
         a.assign(N + 1, 0);
         ans.assign(N + 1, 0);
-        for (int i = 1; i <= N; i++) cin >> a[i];
-        if (solveFirst(0)) {
-            for (int i = 1; i <= N; i++) cout << "LR"[ans[i]];
-            cout << '\n';
-        } else if (solveFirst(1)) {
-            for (int i = 1; i <= N; i++) cout << "LR"[ans[i]];
-            cout << '\n';
+        for (int i = 1; i <= N; i++) a[i] = readInt();
+        bool ok = solveFirst(0);
+        if (!ok) ok = solveFirst(1);
+        if (ok) {
+            for (int i = 1; i <= N; i++) out.push_back("LR"[ans[i]]);
+            out.push_back('\n');
         } else {
-            cout << -1 << '\n';
+            out += "-1\n";
         }
     }
+    fwrite(out.data(), 1, out.size(), stdout);
     return 0;
 }
-// Time: O(sum n), Memory: O(n)
