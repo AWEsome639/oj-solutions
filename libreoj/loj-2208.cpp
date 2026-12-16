@@ -1,73 +1,187 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-// wildcard match: pat segments split by '*' must occur in lit in order.
-// leading segment must align at start, trailing segment at end.
-bool wildcardMatch(const string &pat, const string &lit) {
+static const int BUFSIZE = 1 << 20;
+static char inbuf[BUFSIZE];
+static int inpos = 0, inlen = 0;
+
+static inline int gc() {
+    if (inpos >= inlen) {
+        inlen = (int)fread(inbuf, 1, BUFSIZE, stdin);
+        inpos = 0;
+        if (inlen <= 0) return -1;
+    }
+    return (unsigned char)inbuf[inpos++];
+}
+
+static bool nextToken(string &out) {
+    out.clear();
+    int c;
+    do { c = gc(); if (c < 0) return false; } while (c <= ' ');
+    while (c > ' ') {
+        out.push_back((char)c);
+        c = gc();
+    }
+    return true;
+}
+
+static int nextInt() {
+    int c;
+    do { c = gc(); if (c < 0) return -1; } while (c <= ' ');
+    int v = 0;
+    while (c > ' ') {
+        v = v * 10 + (c - '0');
+        c = gc();
+    }
+    return v;
+}
+
+static string lit;
+static vector<int> pi_;
+
+// Find seg = pat[st .. st+len) inside lit starting at pos. Linear (KMP) worst case.
+static int findSeg(const string &pat, int st, int m, int pos, const bool present[256]) {
     int L = (int)lit.size();
-    int pos = 0;
-    int i = 0;
+    if (m == 0) return pos;
+    if (m > L - pos) return -1;
+    const char *seg = pat.data() + st;
+    if (m == 1) {
+        const void *p = memchr(lit.data() + pos, seg[0], (size_t)(L - pos));
+        return p ? (int)((const char *)p - lit.data()) : -1;
+    }
+    for (int i = 0; i < m; i++)
+        if (!present[(unsigned char)seg[i]]) return -1;
+    const char *txt = lit.data();
+    if (m == 2) {
+        for (int i = pos; i + 1 < L; i++)
+            if (txt[i] == seg[0] && txt[i + 1] == seg[1]) return i;
+        return -1;
+    }
+    pi_.assign(m, 0);
+    for (int i = 1, j = 0; i < m; i++) {
+        while (j > 0 && seg[i] != seg[j]) j = pi_[j - 1];
+        if (seg[i] == seg[j]) j++;
+        pi_[i] = j;
+    }
+    int j = 0;
+    for (int i = pos; i < L; i++) {
+        char c = txt[i];
+        while (j > 0 && c != seg[j]) j = pi_[j - 1];
+        if (c == seg[j]) {
+            j++;
+            if (j == m) return i - m + 1;
+        }
+    }
+    return -1;
+}
+
+// Does wildcard pattern pat match the literal string lit?
+static bool matchLiteral(const string &pat, const bool present[256]) {
     int n = (int)pat.size();
-    while (i < n) {
+    int L = (int)lit.size();
+    bool startsStar = (pat[0] == '*');
+    bool endsStar = (pat[n - 1] == '*');
+    // Locate last segment boundaries for anchored-end check.
+    // Process segments on the fly; need to know whether current is last.
+    // Find the start index of the last segment (if any).
+    int totalNeed = 0, cnt = 0;
+    for (int i = 0; i < n;) {
         if (pat[i] == '*') { i++; continue; }
         int j = i;
         while (j < n && pat[j] != '*') j++;
-        string seg = pat.substr(i, j - i);
-        size_t f = lit.find(seg, pos);
-        if (f == string::npos) return false;
-        // leading segment must touch start
-        if (pos == 0 && f != 0) return false;
-        // trailing segment must touch end
-        if (j == n && f + seg.size() != (size_t)L) return false;
-        pos = (int)f + (int)seg.size();
+        cnt++;
+        totalNeed += j - i;
+        i = j;
+    }
+    if (cnt == 0) return true;
+    if (totalNeed > L) return false;
+    int pos = 0;
+    int k = 0;
+    for (int i = 0; i < n;) {
+        if (pat[i] == '*') { i++; continue; }
+        int j = i;
+        while (j < n && pat[j] != '*') j++;
+        int len = j - i;
+        bool anchorStart = (k == 0 && !startsStar);
+        bool anchorEnd = (k == cnt - 1 && !endsStar);
+        if (anchorStart && anchorEnd) {
+            if (len != L) return false;
+            return memcmp(lit.data(), pat.data() + i, (size_t)len) == 0;
+        }
+        if (anchorStart) {
+            if (memcmp(lit.data(), pat.data() + i, (size_t)len) != 0) return false;
+            pos = len;
+        } else if (anchorEnd) {
+            int start = L - len;
+            if (start < pos) return false;
+            return memcmp(lit.data() + start, pat.data() + i, (size_t)len) == 0;
+        } else {
+            int f = findSeg(pat, i, len, pos, present);
+            if (f < 0) return false;
+            pos = f + len;
+        }
+        k++;
         i = j;
     }
     return true;
 }
 
-bool solve() {
-    int N; cin >> N;
+static char solve() {
+    int N = nextInt();
     vector<string> s(N);
-    vector<string> lit;
+    for (int i = 0; i < N; i++) nextToken(s[i]);
+    bool hasLit = false;
+    string L;
     for (int i = 0; i < N; i++) {
-        cin >> s[i];
-        if (s[i].find('*') == string::npos) lit.push_back(s[i]);
+        if (s[i].find('*') == string::npos) {
+            if (!hasLit) { L = s[i]; hasLit = true; }
+            else if (s[i] != L) return 'N';
+        }
     }
-    if (!lit.empty()) {
-        for (size_t i = 1; i < lit.size(); i++)
-            if (lit[i] != lit[0]) return false;
+    if (hasLit) {
+        bool present[256];
+        memset(present, 0, sizeof(present));
+        for (size_t i = 0; i < L.size(); i++) present[(unsigned char)L[i]] = true;
+        lit = L;
         for (int i = 0; i < N; i++) {
             if (s[i].find('*') == string::npos) continue;
-            if (!wildcardMatch(s[i], lit[0])) return false;
+            if (!matchLiteral(s[i], present)) return 'N';
         }
-        return true;
+        return 'Y';
     }
-    // all patterns contain '*': check prefixes and suffixes
-    vector<string> pre, suf;
+    // All patterns contain '*': common prefix and common suffix must be
+    // compatible; a long enough filler between them always gives a witness.
+    string P, S;
     for (int i = 0; i < N; i++) {
-        int f = (int)s[i].find('*');
-        pre.push_back(s[i].substr(0, f));
-        int l = (int)s[i].rfind('*');
-        suf.push_back(s[i].substr(l + 1));
+        const string &t = s[i];
+        size_t f = t.find('*');
+        size_t l = t.rfind('*');
+        if (f > P.size()) P = t.substr(0, f);
+        size_t sl = t.size() - (l + 1);
+        if (sl > S.size()) S = t.substr(l + 1);
     }
-    string P = *max_element(pre.begin(), pre.end(),
-        [](const string &a, const string &b) { return a.size() < b.size(); });
-    for (const string &p : pre)
-        if (P.compare(0, p.size(), p) != 0) return false;
-    string S = *max_element(suf.begin(), suf.end(),
-        [](const string &a, const string &b) { return a.size() < b.size(); });
-    for (const string &q : suf) {
-        if (q.size() > S.size()) return false;
-        if (S.compare(S.size() - q.size(), q.size(), q) != 0) return false;
+    for (int i = 0; i < N; i++) {
+        const string &t = s[i];
+        size_t f = t.find('*');
+        size_t l = t.rfind('*');
+        if (P.compare(0, f, t, 0, f) != 0) return 'N';
+        size_t sl = t.size() - (l + 1);
+        if (S.compare(S.size() - sl, sl, t, l + 1, sl) != 0) return 'N';
     }
-    return true;
+    return 'Y';
 }
 
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-    int T; cin >> T;
-    while (T--) cout << (solve() ? "Y" : "N") << '\n';
+    int T = nextInt();
+    if (T < 0) return 0;
+    string out;
+    out.reserve(64);
+    while (T--) {
+        out.push_back(solve());
+        out.push_back('\n');
+    }
+    fwrite(out.data(), 1, out.size(), stdout);
     return 0;
 }
-// Time: O(total input length), Memory: O(total input length)
+// Time: O(total input + N * |literal|) worst case, linear KMP per segment.
+// Memory: O(total input)
