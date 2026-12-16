@@ -1,124 +1,115 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct Node {
-    vector<pair<int, int>> pre, suf;
-    int all;
-    int len;
-};
+static const int MAXN = 50005;
+static const int BS = 300;
+static const int INF = 1000000000;
 
-const int INF = 1e9;
-int K;
+struct Pr { int pos, val; };
+static int n, q, nb;
+static int a[MAXN];
+static int bl[MAXN], br[MAXN], blen[MAXN], ball[MAXN];
+static bool dirty[MAXN];
+static Pr bpre[MAXN][34], bsuf[MAXN][34];
+static int bpcnt[MAXN], bscnt[MAXN];
+static int bestOr[MAXN / BS + 5][BS + 2];
 
-int cross(const Node &a, const Node &b) {
-    int best = INF;
-    for (size_t i = 0; i < a.suf.size(); i++) {
-        int v1 = a.suf[i].first, l1 = a.suf[i].second;
-        if (v1 >= K) best = min(best, l1);
-        int lo = 0, hi = (int)b.pre.size() - 1, rr = -1;
-        while (lo <= hi) {
-            int mid = (lo + hi) / 2;
-            if ((v1 | b.pre[mid].first) >= K) { rr = mid; hi = mid - 1; }
-            else lo = mid + 1;
+static void rebuild(int b) {
+    int L = bl[b], R = br[b];
+    bpcnt[b] = 0; bscnt[b] = 0;
+    int all = 0;
+    for (int j = L; j <= R; j++) {
+        int nx = all | a[j];
+        if (nx != all) { all = nx; bpre[b][bpcnt[b]].pos = j; bpre[b][bpcnt[b]].val = all; bpcnt[b]++; }
+    }
+    ball[b] = all;
+    int len = blen[b];
+    int *f = bestOr[b];
+    for (int j = 1; j <= len; j++) f[j] = 0;
+    Pr h[40]; int top = 0;
+    for (int j = L; j <= R; j++) {
+        int aj = a[j];
+        for (int k = 0; k < top; k++) h[k].val |= aj;
+        h[top].pos = j; h[top].val = aj; top++;
+        // compress: keep last of equal consecutive values
+        int k = 0;
+        for (int z = 0; z < top; z++) {
+            if (z + 1 == top || h[z].val != h[z + 1].val) h[k++] = h[z];
         }
-        if (rr >= 0) best = min(best, l1 + b.pre[rr].second);
+        top = k;
+        for (int z = 0; z < top; z++) {
+            int l = j - h[z].pos + 1;
+            if (h[z].val > f[l]) f[l] = h[z].val;
+        }
     }
-    for (size_t i = 0; i < b.pre.size(); i++) {
-        if (b.pre[i].first >= K) best = min(best, b.pre[i].second);
-    }
-    return best;
-}
-
-Node mergeNode(const Node &a, const Node &b) {
-    Node c;
-    c.len = a.len + b.len;
-    c.all = a.all | b.all;
-    c.pre = a.pre;
-    for (size_t i = 0; i < b.pre.size(); i++) {
-        int v = a.all | b.pre[i].first;
-        int l = a.len + b.pre[i].second;
-        if (c.pre.back().first != v) c.pre.push_back({v, l});
-    }
-    c.suf = b.suf;
-    for (int i = (int)a.suf.size() - 1; i >= 0; i--) {
-        int v = b.all | a.suf[i].first;
-        int l = b.len + a.suf[i].second;
-        if (c.suf.back().first != v) c.suf.push_back({v, l});
-    }
-    return c;
-}
-
-int n, q;
-vector<Node> seg;
-vector<int> arr;
-
-void build(int p, int l, int r) {
-    if (l == r) {
-        seg[p].pre.clear(); seg[p].suf.clear();
-        seg[p].pre.push_back({arr[l], 1});
-        seg[p].suf.push_back({arr[l], 1});
-        seg[p].all = arr[l]; seg[p].len = 1;
-        return;
-    }
-    int mid = (l + r) / 2;
-    build(p * 2, l, mid);
-    build(p * 2 + 1, mid + 1, r);
-    seg[p] = mergeNode(seg[p * 2], seg[p * 2 + 1]);
-}
-
-void update(int p, int l, int r, int pos, int val) {
-    if (l == r) {
-        arr[l] = val;
-        seg[p].pre[0] = {val, 1};
-        seg[p].suf[0] = {val, 1};
-        seg[p].all = val;
-        return;
-    }
-    int mid = (l + r) / 2;
-    if (pos <= mid) update(p * 2, l, mid, pos, val);
-    else update(p * 2 + 1, mid + 1, r, pos, val);
-    seg[p] = mergeNode(seg[p * 2], seg[p * 2 + 1]);
-}
-
-pair<Node, int> query(int p, int l, int r, int ql, int qr) {
-    if (ql <= l && r <= qr) {
-        int b = INF;
-        for (size_t i = 0; i < seg[p].suf.size(); i++)
-            if (seg[p].suf[i].first >= K) b = min(b, seg[p].suf[i].second);
-        for (size_t i = 0; i < seg[p].pre.size(); i++)
-            if (seg[p].pre[i].first >= K) b = min(b, seg[p].pre[i].second);
-        return {seg[p], b};
-    }
-    int mid = (l + r) / 2;
-    if (qr <= mid) return query(p * 2, l, mid, ql, qr);
-    if (ql > mid) return query(p * 2 + 1, mid + 1, r, ql, qr);
-    auto L = query(p * 2, l, mid, ql, qr);
-    auto R = query(p * 2 + 1, mid + 1, r, ql, qr);
-    int b = min(L.second, R.second);
-    b = min(b, cross(L.first, R.first));
-    return {mergeNode(L.first, R.first), b};
+    for (int j = 1; j <= len; j++) if (f[j] < f[j - 1]) f[j] = f[j - 1];
+    for (int z = 0; z < top; z++) { bsuf[b][z] = h[z]; }
+    bscnt[b] = top;
 }
 
 int main() {
-    scanf("%d %d", &n, &q);
-    arr.resize(n + 1);
-    for (int i = 1; i <= n; i++) scanf("%d", &arr[i]);
-    seg.resize(4 * n + 5);
-    build(1, 1, n);
+    if (scanf("%d %d", &n, &q) != 2) return 0;
+    for (int i = 1; i <= n; i++) scanf("%d", &a[i]);
+    nb = (n + BS - 1) / BS;
+    for (int b = 1; b <= nb; b++) {
+        bl[b] = (b - 1) * BS + 1;
+        br[b] = min(n, b * BS);
+        blen[b] = br[b] - bl[b] + 1;
+        dirty[b] = false;
+        rebuild(b);
+    }
+    static Pr cur[40];
+    string out;
     while (q--) {
-        int op;
-        scanf("%d", &op);
+        int op; scanf("%d", &op);
         if (op == 1) {
-            int i, x;
-            scanf("%d %d", &i, &x);
-            update(1, 1, n, i, x);
+            int i, x; scanf("%d %d", &i, &x);
+            a[i] = x;
+            dirty[(i - 1) / BS + 1] = true;
         } else {
-            scanf("%d", &K);
-            auto res = query(1, 1, n, 1, n);
-            int best = res.second;
-            printf("%d\n", best >= INF ? -1 : best);
+            int K; scanf("%d", &K);
+            for (int b = 1; b <= nb; b++) if (dirty[b]) { rebuild(b); dirty[b] = false; }
+            int res = INF;
+            int top = 0;
+            for (int b = 1; b <= nb; b++) {
+                int len = blen[b];
+                int *f = bestOr[b];
+                if (f[len] >= K) {
+                    int lo = 1, hi = len;
+                    while (lo < hi) {
+                        int mid = (lo + hi) >> 1;
+                        if (f[mid] >= K) hi = mid; else lo = mid + 1;
+                    }
+                    if (lo < res) res = lo;
+                }
+                int pc = bpcnt[b];
+                if (top > 0 && pc > 0) {
+                    int y = 0;
+                    for (int x = 0; x < top; x++) {
+                        int hv = cur[x].val;
+                        while (y < pc && (hv | bpre[b][y].val) < K) y++;
+                        if (y < pc) {
+                            int l = bpre[b][y].pos - cur[x].pos + 1;
+                            if (l < res) res = l;
+                        }
+                    }
+                }
+                int all = ball[b];
+                for (int x = 0; x < top; x++) cur[x].val |= all;
+                int sc = bscnt[b];
+                for (int z = 0; z < sc; z++) cur[top + z] = bsuf[b][z];
+                top += sc;
+                int k = 0;
+                for (int z = 0; z < top; z++) {
+                    if (z + 1 == top || cur[z].val != cur[z + 1].val) cur[k++] = cur[z];
+                }
+                top = k;
+                if (res == 1) break;
+            }
+            out += to_string(res >= INF ? -1 : res);
+            out.push_back('\n');
         }
     }
+    fwrite(out.data(), 1, out.size(), stdout);
     return 0;
 }
-// Time: O((n+q) log n * 30^2), Memory: O(n log n * 30)
