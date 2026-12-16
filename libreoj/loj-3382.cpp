@@ -77,8 +77,10 @@ struct SnakeGame {
 };
 
 int main() {
+    freopen("snakes.in", "r", stdin);
+    freopen("snakes.out", "w", stdout);
     int T;
-    scanf("%d", &T);
+    if (scanf("%d", &T) != 1) return 0;
     int n = 0;
     vector<ll> a;
     for (int t = 0; t < T; t++) {

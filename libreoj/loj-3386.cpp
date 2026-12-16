@@ -1,60 +1,96 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-long long gcdll(long long a, long long b) {
-    while (b) { long long t = a % b; a = b; b = t; }
+typedef __int128 i128;
+
+static i128 gcd128(i128 a, i128 b) {
+    while (b != 0) {
+        i128 t = a % b;
+        a = b;
+        b = t;
+    }
     return a;
 }
 
 struct Frac {
-    long long p, q;
-    Frac(long long p_ = 0, long long q_ = 1) : p(p_), q(q_) { norm(); }
-    void norm() {
-        if (q < 0) { p = -p; q = -q; }
-        if (p == 0) { q = 1; return; }
-        long long g = gcdll(p < 0 ? -p : p, q);
-        if (g > 0) { p /= g; q /= g; }
-    }
-    Frac operator+(const Frac& o) const {
-        long long np = p * o.q + o.p * q;
-        long long nq = q * o.q;
-        return Frac(np, nq);
-    }
+    i128 p, q; // p >= 0, q > 0
+    Frac(i128 p_ = 0, i128 q_ = 1) : p(p_), q(q_) {}
 };
 
+static Frac addFrac(const Frac &a, const Frac &b) {
+    if (a.p == 0) return b;
+    if (b.p == 0) return a;
+    i128 g = gcd128(a.q, b.q);
+    i128 aq = a.q / g;
+    i128 bq = b.q / g;
+    i128 np = a.p * bq + b.p * aq;
+    i128 nq = aq * b.q; // lcm(a.q, b.q)
+    i128 d = gcd128(np, nq);
+    np /= d;
+    nq /= d;
+    return Frac(np, nq);
+}
+
+static Frac divInt(const Frac &a, int d) {
+    if (a.p == 0) return a;
+    i128 nq = a.q * d;
+    i128 g = gcd128(a.p, nq);
+    return Frac(a.p / g, nq / g);
+}
+
+static void print128(i128 x) {
+    if (x == 0) { putchar('0'); return; }
+    char buf[64];
+    int len = 0;
+    while (x > 0) {
+        buf[len++] = (char)('0' + (int)(x % 10));
+        x /= 10;
+    }
+    while (len--) putchar(buf[len]);
+}
+
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
+    freopen("water.in", "r", stdin);
+    freopen("water.out", "w", stdout);
     int n, m;
-    cin >> n >> m;
-    vector<vector<int>> g(n + 1);
+    if (scanf("%d %d", &n, &m) != 2) return 0;
+    vector<vector<int> > g(n + 1);
     vector<int> deg(n + 1, 0), indeg(n + 1, 0);
-    for (int i = 1; i <= n; i++) {
-        cin >> deg[i];
-        for (int j = 0; j < deg[i]; j++) {
-            int v; cin >> v;
-            g[i].push_back(v);
-            indeg[v]++;
+    for (int i = 1; i <= n; ++i) {
+        scanf("%d", &deg[i]);
+        g[i].resize(deg[i]);
+        for (int j = 0; j < deg[i]; ++j) {
+            scanf("%d", &g[i][j]);
+            indeg[g[i][j]]++;
         }
     }
     vector<Frac> flow(n + 1);
-    for (int i = 1; i <= m; i++) flow[i] = Frac(1, 1);
-    queue<int> q;
-    for (int i = 1; i <= n; i++) if (indeg[i] == 0) q.push(i);
-    while (!q.empty()) {
-        int u = q.front(); q.pop();
-        if (deg[u] == 0) continue;
-        Frac share(flow[u].p, flow[u].q * deg[u]);
-        for (int v : g[u]) {
-            flow[v] = flow[v] + share;
-            if (--indeg[v] == 0) q.push(v);
+    for (int i = 1; i <= n; ++i) flow[i] = Frac(0, 1);
+    vector<int> q(n + 1);
+    int qh = 0, qt = 0;
+    for (int i = 1; i <= n; ++i) {
+        if (indeg[i] == 0) {
+            flow[i] = Frac(1, 1);
+            q[qt++] = i;
         }
     }
-    for (int i = 1; i <= n; i++) {
+    while (qh < qt) {
+        int u = q[qh++];
+        if (deg[u] == 0) continue;
+        Frac share = divInt(flow[u], deg[u]);
+        for (int j = 0; j < deg[u]; ++j) {
+            int v = g[u][j];
+            flow[v] = addFrac(flow[v], share);
+            if (--indeg[v] == 0) q[qt++] = v;
+        }
+    }
+    for (int i = 1; i <= n; ++i) {
         if (deg[i] == 0) {
-            cout << flow[i].p << " " << flow[i].q << "\n";
+            print128(flow[i].p);
+            putchar(' ');
+            print128(flow[i].q);
+            putchar('\n');
         }
     }
     return 0;
 }
-// Time: O(n + edges), Memory: O(n + edges)
