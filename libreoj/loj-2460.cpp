@@ -15,155 +15,196 @@ struct DSU {
     }
 };
 
+struct Dinic {
+    struct Edge { int to, rev, cap; };
+    int N;
+    vector<vector<Edge> > g;
+    vector<int> level, it;
+    Dinic(int N) : N(N), g(N), level(N), it(N) {}
+    int addEdge(int s, int t, int cap) {
+        Edge a; a.to = t; a.rev = (int)g[t].size(); a.cap = cap;
+        Edge b; b.to = s; b.rev = (int)g[s].size(); b.cap = 0;
+        g[s].push_back(a); g[t].push_back(b);
+        return (int)g[s].size() - 1;
+    }
+    bool bfs(int s, int t) {
+        fill(level.begin(), level.end(), -1);
+        queue<int> q;
+        level[s] = 0; q.push(s);
+        while (!q.empty()) {
+            int u = q.front(); q.pop();
+            for (size_t i = 0; i < g[u].size(); i++) {
+                const Edge& e = g[u][i];
+                if (e.cap > 0 && level[e.to] < 0) {
+                    level[e.to] = level[u] + 1;
+                    q.push(e.to);
+                }
+            }
+        }
+        return level[t] >= 0;
+    }
+    int dfs(int u, int t, int f) {
+        if (u == t) return f;
+        for (int& i = it[u]; i < (int)g[u].size(); i++) {
+            Edge& e = g[u][i];
+            if (e.cap > 0 && level[e.to] == level[u] + 1) {
+                int ret = dfs(e.to, t, min(f, e.cap));
+                if (ret > 0) {
+                    e.cap -= ret;
+                    g[e.to][e.rev].cap += ret;
+                    return ret;
+                }
+            }
+        }
+        return 0;
+    }
+    int maxflow(int s, int t) {
+        int flow = 0;
+        while (bfs(s, t)) {
+            fill(it.begin(), it.end(), 0);
+            for (;;) {
+                int f = dfs(s, t, 1 << 30);
+                if (!f) break;
+                flow += f;
+            }
+        }
+        return flow;
+    }
+};
+
 int n, m;
 vector<int> ea, eb, el, ep;
 
-bool feasible(int W, bool build = false, vector<int>* orient = nullptr) {
-    DSU flex(n), all(n);
-    vector<int> bal(n + 1, 0);
-    vector<int> kind(m); // 0 flexible, 1 forced a->b, 2 forced b->a
+// Returns whether threshold W admits an Eulerian orientation.
+// If build is true, fills orient (1: a->b, 2: b->a).
+bool feasible(int W, bool build, vector<int>* orient) {
+    vector<int> bal(n + 1, 0), gdeg(n + 1, 0);
+    vector<int> flexFrom, flexTo, flexId;
+    vector<int> forcedKind(m, 0);
     for (int i = 0; i < m; i++) {
         bool ab = el[i] <= W;
         bool ba = ep[i] <= W;
         if (!ab && !ba) return false;
-        all.unite(ea[i], eb[i]);
         if (ab && ba) {
-            flex.unite(ea[i], eb[i]);
-            kind[i] = 0;
+            gdeg[ea[i]]++;
+            gdeg[eb[i]]++;
+            flexFrom.push_back(ea[i]);
+            flexTo.push_back(eb[i]);
+            flexId.push_back(i);
         } else if (ab) {
             bal[ea[i]]++; bal[eb[i]]--;
-            kind[i] = 1;
+            forcedKind[i] = 1;
         } else {
             bal[eb[i]]++; bal[ea[i]]--;
-            kind[i] = 2;
+            forcedKind[i] = 2;
         }
     }
-    // connectivity over all active vertices
-    int root = -1;
-    for (int i = 1; i <= n; i++) {
-        // active check: vertex appears in some edge
+    vector<int> outFlex(n + 1, 0);
+    for (int v = 1; v <= n; v++) {
+        int val = gdeg[v] - bal[v];
+        if (val % 2 != 0) return false; // parity = total degree parity
+        int o = val / 2;
+        if (o < 0 || o > gdeg[v]) return false;
+        outFlex[v] = o;
     }
-    for (int i = 0; i < m; i++) {
-        if (root == -1) root = all.find(ea[i]);
-        else if (all.find(ea[i]) != root) return false;
+    int F = (int)flexFrom.size();
+    int S = 0;
+    // edge nodes: 1..F, vertex nodes: F+1..F+n, sink: F+n+1
+    int baseV = F + 1;
+    int T = baseV + n;
+    Dinic din(T + 1);
+    vector<pair<int,int> > toAEdge(F);
+    for (int k = 0; k < F; k++) {
+        int node = 1 + k;
+        din.addEdge(S, node, 1);
+        int idxA = din.addEdge(node, baseV + flexFrom[k] - 1, 1);
+        din.addEdge(node, baseV + flexTo[k] - 1, 1);
+        toAEdge[k] = make_pair(node, idxA);
     }
-    if (root != -1 && all.find(1) != root) return false;
-    // per flexible component sum bal == 0
-    vector<long long> sum(n + 1, 0);
-    for (int i = 1; i <= n; i++) sum[flex.find(i)] += bal[i];
-    for (int i = 1; i <= n; i++)
-        if (flex.find(i) == i && sum[i] != 0) return false;
-
-    if (!build) return true;
-
-    // orient flexible edges: build spanning forest, leaf elimination
-    vector<vector<pair<int,int>>> adj(n + 1);
-    for (int i = 0; i < m; i++) {
-        if (kind[i] == 0) {
-            adj[ea[i]].push_back({eb[i], i});
-            adj[eb[i]].push_back({ea[i], i});
+    for (int v = 1; v <= n; v++)
+        if (outFlex[v] > 0) din.addEdge(baseV + v - 1, T, outFlex[v]);
+    int flow = din.maxflow(S, T);
+    if (flow != F) return false;
+    if (build) {
+        orient->assign(m, 0);
+        for (int i = 0; i < m; i++)
+            if (forcedKind[i]) (*orient)[i] = forcedKind[i];
+        for (int k = 0; k < F; k++) {
+            int node = toAEdge[k].first;
+            int idxA = toAEdge[k].second;
+            // edge node -> a has capacity 0 iff that arc carries flow
+            if (din.g[node][idxA].cap == 0) (*orient)[flexId[k]] = 1;
+            else (*orient)[flexId[k]] = 2;
         }
-    }
-    vector<int> vis(n + 1, 0);
-    vector<int> par(n + 1, -1), parEdge(n + 1, -1);
-    function<void(int,int)> dfs = [&](int u, int pe) {
-        vis[u] = 1; parEdge[u] = pe;
-        for (auto& e : adj[u]) {
-            int v = e.first, id = e.second;
-            if (!vis[v]) { par[v] = u; dfs(v, id); }
-        }
-    };
-    for (int i = 1; i <= n; i++) if (!vis[i]) dfs(i, -1);
-
-    // orient flexible tree edges bottom-up to balance bal
-    vector<int> order;
-    for (int i = 1; i <= n; i++) {
-        int u = i;
-        while (par[u] != -1) { order.push_back(u); u = par[u]; }
-    }
-    // process leaves first: use DFS order reversed
-    vector<int> deg(n + 1, 0);
-    for (int i = 1; i <= n; i++) if (par[i] != -1) deg[par[i]]++;
-    queue<int> q;
-    for (int i = 1; i <= n; i++) if (deg[i] == 0) q.push(i);
-    // orient: edge between u and par[u]
-    orient->assign(m, 0);
-    for (int i = 0; i < m; i++) {
-        if (kind[i] == 1) (*orient)[i] = 1; // a->b
-        else if (kind[i] == 2) (*orient)[i] = 2; // b->a
-    }
-    while (!q.empty()) {
-        int u = q.front(); q.pop();
-        if (par[u] == -1) continue;
-        int p = par[u];
-        int eid = parEdge[u];
-        if (bal[u] > 0) {
-            // excess out: need incoming: p -> u
-            (*orient)[eid] = 1;
-            bal[p]++; bal[u]--;
-        } else if (bal[u] < 0) {
-            // excess in: outgoing: u -> p
-            (*orient)[eid] = 2;
-            bal[p]--; bal[u]++;
-        } else {
-            (*orient)[eid] = 1;
-        }
-        if (--deg[p] == 0) q.push(p);
     }
     return true;
 }
 
 int main() {
-    scanf("%d %d", &n, &m);
+    if (scanf("%d %d", &n, &m) != 2) return 0;
     ea.resize(m); eb.resize(m); el.resize(m); ep.resize(m);
     vector<int> vals;
     for (int i = 0; i < m; i++) {
         scanf("%d %d %d %d", &ea[i], &eb[i], &el[i], &ep[i]);
         vals.push_back(el[i]); vals.push_back(ep[i]);
     }
+    vals.push_back(0);
     sort(vals.begin(), vals.end());
     vals.erase(unique(vals.begin(), vals.end()), vals.end());
+
+    if (m == 0) {
+        printf("0\n\n");
+        return 0;
+    }
+    // All edges must lie in one connected component containing vertex 1.
+    DSU all(n);
+    for (int i = 0; i < m; i++) all.unite(ea[i], eb[i]);
+    int root = all.find(1);
+    for (int i = 0; i < m; i++) {
+        if (all.find(ea[i]) != root) {
+            printf("NIE\n");
+            return 0;
+        }
+    }
 
     int lo = 0, hi = (int)vals.size() - 1, ans = -1;
     while (lo <= hi) {
         int mid = (lo + hi) / 2;
-        if (feasible(vals[mid])) { ans = mid; hi = mid - 1; }
+        if (feasible(vals[mid], false, NULL)) { ans = mid; hi = mid - 1; }
         else lo = mid + 1;
     }
     if (ans == -1) { printf("NIE\n"); return 0; }
 
     vector<int> orient;
-    feasible(vals[ans], true, &orient);
+    if (!feasible(vals[ans], true, &orient)) { printf("NIE\n"); return 0; }
 
-    // directed adjacency for Hierholzer
-    vector<vector<pair<int,int>>> gadj(n + 1);
+    vector<vector<pair<int,int> > > gadj(n + 1);
     for (int i = 0; i < m; i++) {
-        if (orient[i] == 1) gadj[ea[i]].push_back({eb[i], i});
-        else gadj[eb[i]].push_back({ea[i], i});
+        if (orient[i] == 1) gadj[ea[i]].push_back(make_pair(eb[i], i));
+        else gadj[eb[i]].push_back(make_pair(ea[i], i));
     }
-    vector<int> edgePtr(n + 1, 0);
-    vector<int> st, circuit;
-    st.push_back(1);
-    while (!st.empty()) {
-        int u = st.back();
-        while (edgePtr[u] < (int)gadj[u].size()) {
-            auto e = gadj[u][edgePtr[u]++];
-            st.push_back(e.first);
-            u = e.first;
+    vector<int> it(n + 1, 0);
+    vector<int> stV, stE, ansE;
+    stV.push_back(1);
+    while (!stV.empty()) {
+        int u = stV.back();
+        if (it[u] < (int)gadj[u].size()) {
+            pair<int,int> e = gadj[u][it[u]++];
+            stV.push_back(e.first);
+            stE.push_back(e.second);
+        } else {
+            stV.pop_back();
+            if (!stE.empty()) {
+                ansE.push_back(stE.back());
+                stE.pop_back();
+            }
         }
-        circuit.push_back(st.back());
-        st.pop_back();
     }
-    // circuit vertices reversed; recover edge sequence
-    vector<int> edges;
-    for (int i = (int)circuit.size() - 1; i > 0; i--) {
-        int u = circuit[i], v = circuit[i - 1];
-        // find edge id from u to v
-        for (auto& e : gadj[u]) if (e.first == v) { edges.push_back(e.second + 1); break; }
-    }
+    if ((int)ansE.size() != m) { printf("NIE\n"); return 0; }
+    reverse(ansE.begin(), ansE.end());
     printf("%d\n", vals[ans]);
-    for (int i = 0; i < (int)edges.size(); i++)
-        printf("%d%c", edges[i], i + 1 == (int)edges.size() ? '\n' : ' ');
+    for (int i = 0; i < m; i++)
+        printf("%d%c", ansE[i] + 1, i + 1 == m ? '\n' : ' ');
     return 0;
 }
-// Time: O((n+m) log V + m), Memory: O(n+m)
+// Time: O(log W * maxflow(n,m)) + O(n+m), Memory: O(n+m)
