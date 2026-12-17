@@ -12,17 +12,34 @@ ll powcap(ll base, int r, ll cap) {
     return (ll)res;
 }
 
+void print128(lll x) {
+    if (x == 0) { putchar('0'); return; }
+    if (x < 0) { putchar('-'); x = -x; }
+    char buf[64];
+    int len = 0;
+    while (x > 0) { buf[len++] = (char)('0' + (int)(x % 10)); x /= 10; }
+    while (len > 0) putchar(buf[--len]);
+}
+
 int main() {
     ll n, a, b;
-    scanf("%lld %lld %lld", &n, &a, &b);
+    if (scanf("%lld %lld %lld", &n, &a, &b) != 3) return 0;
     ll P0 = n + 1;
-    ll ans = LLONG_MAX;
+    lll ans = -1;
     for (int r = 1; r <= 60; r++) {
-        ll s = (ll)ceil(pow((long double)P0, 1.0L / r));
-        if (s < 2) s = 2;
-        while (powcap(s, r, P0) < P0) s++;
+        ll s;
+        if (r == 1) {
+            s = P0;
+        } else {
+            long double approx = pow((long double)P0, 1.0L / r);
+            s = (ll)ceil(approx);
+            if (s < 2) s = 2;
+            while (s > 2 && powcap(s - 1, r, P0) >= P0) s--;
+            while (powcap(s, r, P0) < P0) s++;
+        }
+        // t = maximum number of stages using factor (s - 1)
         int t = 0;
-        if (s > 2) {
+        {
             int lo = 0, hi = r;
             while (lo <= hi) {
                 int mid = (lo + hi) / 2;
@@ -35,11 +52,12 @@ int main() {
                 else hi = mid - 1;
             }
         }
-        ll sumq = (ll)(r - t) * (s - 1) + (ll)t * (s - 2);
-        ll cost = (ll)r * a + b * sumq;
-        ans = min(ans, cost);
+        lll sumq = (lll)(r - t) * (s - 1) + (lll)t * (s - 2);
+        lll cost = (lll)r * a + (lll)b * sumq;
+        if (ans < 0 || cost < ans) ans = cost;
     }
-    printf("%lld\n", ans);
+    print128(ans);
+    putchar('\n');
     return 0;
 }
 // Time: O(60^2 log n), Memory: O(1)

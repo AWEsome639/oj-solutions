@@ -4,18 +4,11 @@ using namespace std;
 const int MAXN = 1000005;
 int a[MAXN];
 long long P[MAXN];
-long long suff[2][MAXN];
-int firstBadB[2][MAXN];
-
-bool hasParity(int lo, int hi, int p) {
-    if (lo > hi) return false;
-    if ((lo & 1) != p) lo++;
-    return lo <= hi;
-}
+int nxt[2][MAXN];
 
 int main() {
     int T;
-    scanf("%d", &T);
+    if (scanf("%d", &T) != 1) return 0;
     while (T--) {
         int n;
         scanf("%d", &n);
@@ -29,81 +22,70 @@ int main() {
         }
         bool ok = true;
         for (int i = L; i <= R; i++) if (a[i] == 0) ok = false;
+        if (!ok) { printf("NIE\n"); continue; }
 
         P[0] = 0;
         for (int i = 1; i <= n; i++) P[i] = 2LL * a[i] - P[i - 1];
 
-        // suffix minima over edge range [L, R-1], by parity
-        suff[0][n + 1] = suff[1][n + 1] = LLONG_MAX;
-        for (int i = n; i >= 1; i--) {
-            suff[0][i] = suff[0][i + 1];
-            suff[1][i] = suff[1][i + 1];
-            if (i >= L && i <= R - 1) suff[i & 1][i] = min(suff[i & 1][i], P[i]);
+        long long Pn = P[n];
+        if (Pn != 0 && Pn != 2 && Pn != -2) { printf("NIE\n"); continue; }
+
+        // firstBad2: first i in [L, R-1] with P[i] < 2 (else R)
+        int firstBad2 = R;
+        for (int i = L; i <= R - 1; i++) {
+            if (P[i] < 2) { firstBad2 = i; break; }
+        }
+
+        if (L == R) {
+            printf(a[L] == 1 ? "TAK\n" : "NIE\n");
+            continue;
         }
 
         bool found = false;
-
-        // Case A: start = end = h
-        if (ok && llabs(P[n]) == 2) {
-            long long leftMin = LLONG_MAX;
-            for (int h = 1; h <= n && !found; h++) {
-                if (h - 1 >= L && h - 1 <= R - 1) leftMin = min(leftMin, P[h - 1]);
-                bool even = ((n - h) % 2 == 0);
-                if (even != (P[n] == 2)) continue;
-                if (h - 1 >= L && leftMin <= 0) continue;
-                if (h <= R - 1) {
-                    if (suff[h & 1][h] <= 2) continue;
-                    if (suff[1 - (h & 1)][h] <= -2) continue;
-                }
-                found = true;
-            }
-        }
-
-        // Case B: s < t
-        if (!found && ok) {
-            for (int p = 0; p < 2; p++) firstBadB[p][n + 1] = n + 1;
-            for (int i = n; i >= 1; i--) {
-                for (int p = 0; p < 2; p++) {
-                    bool bad = false;
-                    if (i >= L && i <= R - 1) {
-                        if ((i & 1) == p) bad = (P[i] < 1);
-                        else bad = (P[i] < -1);
-                    }
-                    firstBadB[p][i] = bad ? i : firstBadB[p][i + 1];
+        if (Pn == 0) {
+            int lastBad2 = L - 1;
+            for (int i = L; i <= R - 1; i++) if (P[i] < 2) lastBad2 = i;
+            for (int q = 0; q < 2; q++) {
+                nxt[q][R] = R;
+                for (int i = R - 1; i >= L; i--) {
+                    bool bad = ((i & 1) == q) ? (P[i] < 2) : (P[i] < 0);
+                    nxt[q][i] = bad ? i : nxt[q][i + 1];
                 }
             }
-            int lastBadC[2] = {0, 0};
-            int lastBadC_opp = 0;
-            int idx0 = n + 1;
+            int maxS = min(R - 1, firstBad2);
+            for (int s = L; s <= maxS && !found; s++) {
+                int q = s & 1;
+                int lo = max(s + 1, lastBad2 + 1);
+                int hi = min(R, nxt[q][s]);
+                int want = 1 - q;
+                if (lo <= hi) {
+                    int t = ((lo & 1) == want) ? lo : lo + 1;
+                    if (t <= hi) found = true;
+                }
+            }
+        } else {
+            int p = (Pn == 2) ? (n & 1) : ((n & 1) ^ 1);
+            int lastBad3 = L - 1;
             for (int i = L; i <= R - 1; i++) {
-                for (int p = 0; p < 2; p++) {
-                    bool bad;
-                    if ((i & 1) == p) bad = (P[i] < 2);
-                    else bad = (P[i] < -2);
-                    if (bad) lastBadC[p] = i;
-                }
-                if (P[i] < 0) lastBadC_opp = i;
-                if (P[i] < 0 && idx0 == n + 1) idx0 = i;
+                bool bad = ((i & 1) == p) ? (P[i] < 4) : (P[i] < 0);
+                if (bad) lastBad3 = i;
             }
-
-            for (int s = 1; s <= n && !found; s++) {
-                if (s > idx0) continue;
-                int fb = firstBadB[s & 1][s];
-                if (P[n] == 0) {
-                    int lo = max(s + 1, lastBadC_opp + 1);
-                    int hi = fb;
-                    if (hasParity(lo, hi, 1 - (s & 1))) found = true;
-                }
-                if (!found && llabs(P[n]) == 2) {
-                    bool even = ((n - s) % 2 == 0);
-                    if (even != (P[n] == 2)) continue;
-                    int lo = max(s + 1, lastBadC[s & 1] + 1);
-                    int hi = fb;
-                    if (hasParity(lo, hi, s & 1)) found = true;
+            nxt[p][R] = R;
+            for (int i = R - 1; i >= L; i--) {
+                bool bad = ((i & 1) == p) ? (P[i] < 2) : (P[i] < 0);
+                nxt[p][i] = bad ? i : nxt[p][i + 1];
+            }
+            int maxS = min(R, firstBad2);
+            for (int s = L; s <= maxS && !found; s++) {
+                if ((s & 1) != p) continue;
+                int lo = max(s, lastBad3 + 1);
+                int hi = min(R, nxt[p][s]);
+                if (lo <= hi) {
+                    int t = ((lo & 1) == p) ? lo : lo + 1;
+                    if (t <= hi) found = true;
                 }
             }
         }
-
         printf(found ? "TAK\n" : "NIE\n");
     }
     return 0;
