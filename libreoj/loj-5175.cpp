@@ -33,7 +33,7 @@ int main() {
     for (int i = 0; i < q; i++) {
         cin >> qs[i].first; qs[i].second = i;
     }
-    sort(qs.begin(), qs.end(), [](const auto &x, const auto &y) { return x.first > y.first; });
+    sort(qs.begin(), qs.end(), [](const pair<long long,int> &x, const pair<long long,int> &y) { return x.first > y.first; });
     DSU full(n), ns(n);
     vector<long long> ans(q);
     int ptr = 0;

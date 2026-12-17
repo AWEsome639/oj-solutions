@@ -1,221 +1,123 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-// Count walks from each apartment to the main building (node n+1).
-// Cyclic nodes that can reach the main building are "zawsze".
-// Finite counts are capped at CAP = 36500.
-
-const int CAP = 36500;
-
-static char ibuf[1 << 25];
+static char ibuf[1 << 16];
 static int ipos = 0, ilen = 0;
-
 static inline int gc() {
-    if (ipos == ilen) {
-        ilen = (int)fread(ibuf, 1, sizeof(ibuf), stdin);
-        ipos = 0;
-        if (ilen == 0) return -1;
-    }
+    if (ipos == ilen) { ilen = (int)fread(ibuf, 1, sizeof(ibuf), stdin); ipos = 0; if (ilen == 0) return -1; }
     return ibuf[ipos++];
 }
-
-static inline long long readInt() {
+static inline int readInt() {
     int c = gc();
-    while (c != '-' && (c < '0' || c > '9')) c = gc();
-    bool neg = false;
-    if (c == '-') { neg = true; c = gc(); }
-    long long x = 0;
+    while (c != '-' && (c < '0' || c > '9')) { if (c == -1) return 0; c = gc(); }
+    int x = 0;
     while (c >= '0' && c <= '9') { x = x * 10 + (c - '0'); c = gc(); }
-    return neg ? -x : x;
-}
-
-int n, N, m;
-vector<int> fhd, fto, fnxt;
-vector<int> rhd, rto, rnxt;
-int fcnt, rcnt;
-
-vector<char> reachR;
-vector<int> cid;
-vector<int> csize;
-vector<char> cinf;
-vector<long long> F;
-vector<int> chead, cnext;
-
-void addF(int u, int v) {
-    fto[fcnt] = v; fnxt[fcnt] = fhd[u]; fhd[u] = fcnt++;
-}
-void addR(int u, int v) {
-    rto[rcnt] = v; rnxt[rcnt] = rhd[u]; rhd[u] = rcnt++;
+    return x;
 }
 
 int main() {
-    n = (int)readInt();
-    m = (int)readInt();
-    N = n + 1;  // main building = n+1
+    int n = readInt();
+    int m = readInt();
+    if (n <= 0) return 0;
+    int N = n + 1;
+    const int CAP = 36501; // >= CAP means more than 36500 routes
 
-    fhd.assign(N + 1, -1);
-    rhd.assign(N + 1, -1);
-    fto.resize(2 * m + 5);
-    fnxt.resize(2 * m + 5);
-    rto.resize(2 * m + 5);
-    rnxt.resize(2 * m + 5);
-    fcnt = rcnt = 0;
-
-    vector<char> selfLoop(N + 1, 0);
-
+    // Reverse CSR: for each target v, list of sources u with edge u -> v.
+    vector<int> cnt(N + 2, 0);
+    vector<int> src(m), dst(m);
     for (int i = 0; i < m; i++) {
-        int a = (int)readInt();
-        int b = (int)readInt();
-        addF(a, b);
-        addR(b, a);
-        if (a == b) selfLoop[a] = 1;
+        int a = readInt(), b = readInt();
+        src[i] = a; dst[i] = b;
+        cnt[b]++;
     }
+    for (int i = 1; i <= N; i++) cnt[i] += cnt[i - 1];
+    vector<int> rto(m);
+    for (int i = m - 1; i >= 0; i--) {
+        int b = dst[i];
+        rto[--cnt[b]] = src[i];
+    }
+    cnt[N + 1] = m;
 
-    // reachable to main building via reverse BFS
-    reachR.assign(N + 1, 0);
-    {
-        queue<int> q;
-        q.push(N);
-        reachR[N] = 1;
-        while (!q.empty()) {
-            int u = q.front(); q.pop();
-            for (int x = rhd[u]; x != -1; x = rnxt[x]) {
-                int v = rto[x];
-                if (!reachR[v]) { reachR[v] = 1; q.push(v); }
-            }
+    // repurpose src/dst buffers (avoid keeping freed heap pages)
+    vector<int> outdeg; outdeg.swap(src); outdeg.assign(N + 1, 0);
+    vector<int> F; F.swap(dst); F.assign(N + 1, 0);
+    vector<unsigned char> reachR(N + 1, 0);
+    vector<int> q(N + 1);
+
+    // reverse BFS from main building N
+    int qh = 0, qt = 0;
+    reachR[N] = 1; q[qt++] = N;
+    while (qh < qt) {
+        int u = q[qh++];
+        for (int i = cnt[u]; i < cnt[u + 1]; i++) {
+            int p = rto[i];
+            if (!reachR[p]) { reachR[p] = 1; q[qt++] = p; }
         }
     }
+    int totalR = qt;
 
-    // Kosaraju pass 1: forward DFS finish order
-    vector<char> vis(N + 1, 0);
-    vector<int> order;
-    order.reserve(N);
-
-    for (int s = 1; s <= N; s++) {
-        if (!reachR[s] || vis[s]) continue;
-        vector<pair<int, int>> st;
-        st.push_back({s, fhd[s]});
-        vis[s] = 1;
-        while (!st.empty()) {
-            int u = st.back().first;
-            int &e = st.back().second;
-            if (e == -1) {
-                order.push_back(u);
-                st.pop_back();
-                continue;
-            }
-            int v = fto[e];
-            e = fnxt[e];
-            if (reachR[v] && !vis[v]) {
-                vis[v] = 1;
-                st.push_back({v, fhd[v]});
-            }
-        }
-    }
-
-    // Kosaraju pass 2: reverse graph, reverse finish order
-    cid.assign(N + 1, -1);
-    int C = 0;
-    for (int i = (int)order.size() - 1; i >= 0; i--) {
-        int s = order[i];
-        if (cid[s] != -1) continue;
-        queue<int> q;
-        q.push(s);
-        cid[s] = C;
-        while (!q.empty()) {
-            int u = q.front(); q.pop();
-            for (int x = rhd[u]; x != -1; x = rnxt[x]) {
-                int v = rto[x];
-                if (reachR[v] && cid[v] == -1) {
-                    cid[v] = C;
-                    q.push(v);
-                }
-            }
-        }
-        C++;
-    }
-
-    csize.assign(C, 0);
-    cinf.assign(C, 0);
-    chead.assign(C, -1);
-    cnext.assign(N + 1, -1);
+    // outdegree inside reachR subgraph
     for (int u = 1; u <= N; u++) {
         if (!reachR[u]) continue;
-        int c = cid[u];
-        csize[c]++;
-        cnext[u] = chead[c];
-        chead[c] = u;
-    }
-    for (int u = 1; u <= N; u++) {
-        if (!reachR[u]) continue;
-        if (csize[cid[u]] > 1 || selfLoop[u]) cinf[cid[u]] = 1;
-    }
-
-    // propagate infinite backwards on reverse condensation edges
-    {
-        queue<int> q;
-        for (int c = 0; c < C; c++) if (cinf[c]) q.push(c);
-        while (!q.empty()) {
-            int c = q.front(); q.pop();
-            for (int u = chead[c]; u != -1; u = cnext[u]) {
-                for (int x = rhd[u]; x != -1; x = rnxt[x]) {
-                    int p = rto[x];
-                    if (reachR[p] && !cinf[cid[p]]) {
-                        cinf[cid[p]] = 1;
-                        q.push(cid[p]);
-                    }
-                }
-            }
+        for (int i = cnt[u]; i < cnt[u + 1]; i++) {
+            int p = rto[i];
+            if (reachR[p]) outdeg[p]++;
         }
     }
 
-    // DP: Kosaraju ids are source-first; sinks have larger ids, process desc.
-    F.assign(N + 1, 0);
+    // Sink peeling (Kahn on outdegree) + DP accumulated backwards.
     F[N] = 1;
-    for (int c = C - 1; c >= 0; c--) {
-        if (cinf[c]) continue;
-        for (int u = chead[c]; u != -1; u = cnext[u]) {
-            if (u == N) continue;
-            long long sum = 0;
-            for (int x = fhd[u]; x != -1; x = fnxt[x]) {
-                int v = fto[x];
-                if (!reachR[v] || cinf[cid[v]]) continue;
-                sum += F[v];
-                if (sum > CAP) sum = CAP;
+    qh = 0; qt = 0;
+    for (int u = 1; u <= N; u++) if (reachR[u] && outdeg[u] == 0) q[qt++] = u;
+    while (qh < qt) {
+        int u = q[qh++];
+        int fu = F[u];
+        for (int i = cnt[u]; i < cnt[u + 1]; i++) {
+            int p = rto[i];
+            if (!reachR[p] || outdeg[p] == 0) continue;
+            int val = F[p] + fu;
+            if (val >= CAP) val = CAP;
+            F[p] = val;
+            if (--outdeg[p] == 0) q[qt++] = p;
+        }
+    }
+    int removed = qt;
+
+    bool always = (removed < totalR);
+    if (!always) {
+        for (int u = 1; u <= n; u++) if (reachR[u] && F[u] >= CAP) { always = true; break; }
+    }
+
+    if (always) {
+        int cntList = 0;
+        for (int u = 1; u <= n; u++) {
+            if (!reachR[u]) continue;
+            if (outdeg[u] > 0 || F[u] >= CAP) cntList++;
+        }
+        printf("zawsze\n%d\n", cntList);
+        int printed = 0;
+        for (int u = 1; u <= n; u++) {
+            if (!reachR[u]) continue;
+            if (outdeg[u] > 0 || F[u] >= CAP) {
+                if (printed++) putchar(' ');
+                printf("%d", u);
             }
-            F[u] = sum;
         }
-    }
-
-    vector<int> infList;
-    for (int u = 1; u <= n; u++) {
-        if (reachR[u] && cinf[cid[u]]) infList.push_back(u);
-    }
-
-    if (!infList.empty()) {
-        printf("zawsze\n");
-        printf("%d\n", (int)infList.size());
-        for (int i = 0; i < (int)infList.size(); i++) {
-            printf("%d%c", infList[i], i + 1 == (int)infList.size() ? '\n' : ' ');
-        }
+        putchar('\n');
         return 0;
     }
 
-    long long best = -1;
-    vector<int> bestList;
-    for (int u = 1; u <= n; u++) {
-        if (!reachR[u]) continue;
-        if (F[u] > best) { best = F[u]; bestList.clear(); bestList.push_back(u); }
-        else if (F[u] == best) bestList.push_back(u);
-    }
-
+    int best = -1;
+    for (int u = 1; u <= n; u++) if (reachR[u] && F[u] > best) best = F[u];
     if (best < 0) best = 0;
-    printf("%lld\n", best);
-    printf("%d\n", (int)bestList.size());
-    for (int i = 0; i < (int)bestList.size(); i++) {
-        printf("%d%c", bestList[i], i + 1 == (int)bestList.size() ? '\n' : ' ');
+    int cntList = 0;
+    for (int u = 1; u <= n; u++) if (reachR[u] && F[u] == best) cntList++;
+    printf("%d\n%d\n", best, cntList);
+    int printed = 0;
+    for (int u = 1; u <= n; u++) if (reachR[u] && F[u] == best) {
+        if (printed++) putchar(' ');
+        printf("%d", u);
     }
+    putchar('\n');
     return 0;
 }
-
-// Time: O(n + m), Memory: O(n + m)
