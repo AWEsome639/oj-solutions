@@ -1,55 +1,56 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-typedef unsigned long long ull;
+typedef long long ll;
 
-int k;
-ull N;
-vector<int> primes;
-
-void gen(int idx, ull cur, const vector<int> &ps, vector<ull> &out) {
-    out.push_back(cur);
-    for (int i = idx; i < (int)ps.size(); ++i) {
-        ull p = ps[i];
-        ull nxt = cur;
-        while (true) {
-            if (nxt > N / p) break;
-            nxt *= p;
-            gen(i + 1, nxt, ps, out);
-        }
+template <typename F>
+static void gen(const vector<int> &primes, ll limit, F &f, ll x, int i) {
+    if (!f(x)) return;
+    int k = (int)primes.size();
+    while (i < k) {
+        int p = primes[i];
+        if (x > limit / p) break;
+        gen(primes, limit, f, x * p, i);
+        ++i;
     }
 }
 
 int main() {
-    scanf("%d", &k);
-    scanf("%llu", &N);
-    primes.resize(k);
-    for (int i = 0; i < k; ++i) scanf("%d", &primes[i]);
+    int k;
+    ll N;
+    if (!(cin >> k >> N)) return 0;
+    vector<int> primes(k);
+    for (int i = 0; i < k; ++i) cin >> primes[i];
+    sort(primes.begin(), primes.end());
 
-    vector<int> L, R;
+    vector<int> p1, p2;
     for (int i = 0; i < k; ++i) {
-        if (i % 2 == 0) L.push_back(primes[i]);
-        else R.push_back(primes[i]);
+        if (i < 4) p1.push_back(primes[i]);
+        else p2.push_back(primes[i]);
     }
 
-    vector<ull> A, B;
-    gen(0, 1, L, A);
-    gen(0, 1, R, B);
-    sort(B.begin(), B.end());
-    B.erase(unique(B.begin(), B.end()), B.end());
-
-    ull ans = 1;
-    for (size_t i = 0; i < A.size(); ++i) {
-        ull a = A[i];
-        if (a > N) continue;
-        ull limit = N / a;
-        auto it = upper_bound(B.begin(), B.end(), limit);
-        if (it == B.begin()) continue;
-        --it;
-        ull cand = a * (*it);
-        if (cand <= N && cand > ans) ans = cand;
+    vector<ll> small;
+    small.reserve(70000);
+    {
+        auto f = [&](ll x) -> bool { small.push_back(x); return true; };
+        gen(p1, N, f, 1, 0);
     }
-    printf("%llu\n", ans);
+    sort(small.begin(), small.end());
+
+    ll res = 0;
+    auto f2 = [&](ll x) -> bool {
+        ll y = N / x;
+        if (x * y <= res) return false;
+        vector<ll>::iterator it = lower_bound(small.begin(), small.end(), y + 1);
+        if (it != small.begin()) {
+            --it;
+            ll cand = x * (*it);
+            if (cand > res) res = cand;
+        }
+        return true;
+    };
+    gen(p2, N, f2, 1, 0);
+
+    cout << res << '\n';
     return 0;
 }
-// Time: O(P log P), Memory: O(P)
