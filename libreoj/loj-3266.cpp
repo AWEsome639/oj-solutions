@@ -3,81 +3,115 @@ using namespace std;
 
 const int MAXN = 305;
 int n;
-char g[MAXN][MAXN];
+int g[MAXN][MAXN];
+int prefV[2 * MAXN][MAXN + 2];
+int prefU[2 * MAXN + 2][MAXN + 2];
 
-int inside(int x, int y) { return x >= 1 && x <= n && y >= 1 && y <= n; }
+static inline int inside(int x, int y) { return x >= 1 && x <= n && y >= 1 && y <= n; }
 
 int main() {
-    scanf("%d", &n);
-    for (int i = 1; i <= n; i++) scanf("%s", g[i] + 1);
-    long long ans = 0;
-
-    // pairs sharing a row
+    if (scanf("%d", &n) != 1) return 0;
     for (int y = 1; y <= n; y++) {
-        for (int x1 = 1; x1 <= n; x1++) {
-            if (g[y][x1] != '*') continue;
-            for (int x2 = x1 + 1; x2 <= n; x2++) {
-                if (g[y][x2] != '*') continue;
-                int d = x2 - x1;
-                if (d & 1) continue;
-                int xm = (x1 + x2) / 2, half = d / 2;
-                if (inside(xm, y - half) && g[y - half][xm] == '*') ans++;
-                if (inside(xm, y + half) && g[y + half][xm] == '*') ans++;
+        char buf[MAXN];
+        scanf("%s", buf);
+        for (int x = 1; x <= n; x++) g[x][y] = (buf[x - 1] == '*');
+    }
+    // main diagonal v = x - y, prefix over x
+    for (int v = -(n - 1); v <= n - 1; v++) {
+        int *p = prefV[v + n];
+        p[0] = 0;
+        for (int x = 1; x <= n; x++) {
+            int y = x - v;
+            p[x] = p[x - 1] + (inside(x, y) && g[x][y]);
+        }
+    }
+    // anti diagonal u = x + y, prefix over x
+    for (int u = 2; u <= 2 * n; u++) {
+        int *p = prefU[u];
+        p[0] = 0;
+        for (int x = 1; x <= n; x++) {
+            int y = u - x;
+            p[x] = p[x - 1] + (inside(x, y) && g[x][y]);
+        }
+    }
+    long long ans = 0;
+    // pairs sharing a main diagonal (v = x - y)
+    for (int v = -(n - 1); v <= n - 1; v++) {
+        vector<pair<int,int>> pts;
+        for (int x = 1; x <= n; x++) {
+            int y = x - v;
+            if (inside(x, y) && g[x][y]) pts.push_back(make_pair(x, y));
+        }
+        int m = (int)pts.size();
+        for (int i = 0; i < m; i++) {
+            int x1 = pts[i].first, y1 = pts[i].second;
+            int u1 = x1 + y1;
+            for (int j = i + 1; j < m; j++) {
+                int x2 = pts[j].first, y2 = pts[j].second;
+                int d = 2 * (x2 - x1);
+                int u2 = x2 + y2;
+                for (int sgn = -1; sgn <= 1; sgn += 2) {
+                    int v2 = v + sgn * d;
+                    if (v2 < -(n - 1) || v2 > n - 1) continue;
+                    int xlo = (u1 + v2) / 2, xhi = (u2 + v2) / 2;
+                    if (xlo < 1) xlo = 1;
+                    if (xhi > n) xhi = n;
+                    if (xlo > xhi) continue;
+                    ans += prefV[v2 + n][xhi] - prefV[v2 + n][xlo - 1];
+                }
             }
         }
     }
-    // pairs sharing a column
+    // pairs sharing an anti diagonal (u = x + y)
+    for (int u = 2; u <= 2 * n; u++) {
+        vector<pair<int,int>> pts;
+        for (int x = 1; x <= n; x++) {
+            int y = u - x;
+            if (inside(x, y) && g[x][y]) pts.push_back(make_pair(x, y));
+        }
+        int m = (int)pts.size();
+        for (int i = 0; i < m; i++) {
+            int x1 = pts[i].first, y1 = pts[i].second;
+            int v1 = x1 - y1;
+            for (int j = i + 1; j < m; j++) {
+                int x2 = pts[j].first, y2 = pts[j].second;
+                int d = 2 * (x2 - x1);
+                int v2 = x2 - y2;
+                for (int sgn = -1; sgn <= 1; sgn += 2) {
+                    int u2 = u + sgn * d;
+                    if (u2 < 2 || u2 > 2 * n) continue;
+                    int xlo = (u2 + v1) / 2, xhi = (u2 + v2) / 2;
+                    if (xlo < 1) xlo = 1;
+                    if (xhi > n) xhi = n;
+                    if (xlo > xhi) continue;
+                    ans += prefU[u2][xhi] - prefU[u2][xlo - 1];
+                }
+            }
+        }
+    }
+    // corners were counted twice: subtract them once
     for (int x = 1; x <= n; x++) {
-        for (int y1 = 1; y1 <= n; y1++) {
-            if (g[y1][x] != '*') continue;
-            for (int y2 = y1 + 1; y2 <= n; y2++) {
-                if (g[y2][x] != '*') continue;
-                int d = y2 - y1;
-                if (d & 1) continue;
-                int ym = (y1 + y2) / 2, half = d / 2;
-                if (inside(x - half, ym) && g[ym][x - half] == '*') ans++;
-                if (inside(x + half, ym) && g[ym][x + half] == '*') ans++;
+        for (int y = 1; y <= n; y++) {
+            if (!g[x][y]) continue;
+            for (int k = 1; x + k <= n || x - k >= 1; k++) {
+                bool any = false;
+                if (x + k <= n && y + k <= n && y - k >= 1) {
+                    if (g[x + k][y + k] && g[x + k][y - k]) { ans--; any = true; }
+                }
+                if (x - k >= 1 && y + k <= n && y - k >= 1) {
+                    if (g[x - k][y + k] && g[x - k][y - k]) { ans--; any = true; }
+                }
+                if (y + k <= n && x + k <= n && x - k >= 1) {
+                    if (g[x + k][y + k] && g[x - k][y + k]) { ans--; any = true; }
+                }
+                if (y - k >= 1 && x + k <= n && x - k >= 1) {
+                    if (g[x + k][y - k] && g[x - k][y - k]) { ans--; any = true; }
+                }
+                if (x + k > n && x - k < 1) break;
+                if (!any && k > n) break;
             }
         }
     }
-    // main diagonal x - y = c
-    for (int c = -(n - 1); c <= n - 1; c++) {
-        vector<int> xs;
-        for (int x = 1; x <= n; x++) {
-            int y = x - c;
-            if (inside(x, y) && g[y][x] == '*') xs.push_back(x);
-        }
-        for (size_t i = 0; i < xs.size(); i++) {
-            for (size_t j = i + 1; j < xs.size(); j++) {
-                int x1 = xs[i], x2 = xs[j];
-                if ((x1 + x2) & 1) continue;
-                int h = x2 - x1;
-                int xm = (x1 + x2) / 2, ym = xm - c;
-                if (inside(xm - h, ym + h) && g[ym + h][xm - h] == '*') ans++;
-                if (inside(xm + h, ym - h) && g[ym - h][xm + h] == '*') ans++;
-            }
-        }
-    }
-    // anti diagonal x + y = s
-    for (int s = 2; s <= 2 * n; s++) {
-        vector<int> xs;
-        for (int x = 1; x <= n; x++) {
-            int y = s - x;
-            if (inside(x, y) && g[y][x] == '*') xs.push_back(x);
-        }
-        for (size_t i = 0; i < xs.size(); i++) {
-            for (size_t j = i + 1; j < xs.size(); j++) {
-                int x1 = xs[i], x2 = xs[j];
-                if ((x1 + x2) & 1) continue;
-                int h = x2 - x1;
-                int xm = (x1 + x2) / 2, ym = s - xm;
-                if (inside(xm - h, ym - h) && g[ym - h][xm - h] == '*') ans++;
-                if (inside(xm + h, ym + h) && g[ym + h][xm + h] == '*') ans++;
-            }
-        }
-    }
-
     printf("%lld\n", ans);
     return 0;
 }
-// Time: O(n^3), Memory: O(n^2)

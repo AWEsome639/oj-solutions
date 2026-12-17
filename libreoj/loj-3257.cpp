@@ -6,12 +6,12 @@ typedef unsigned long long ull;
 
 int main() {
     ull n;
-    scanf("%llu", &n);
+    if (scanf("%llu", &n) != 1) return 0;
     if (n == 0) {
         printf("Yes\n1 1\n");
         return 0;
     }
-    if (n % 4 == 2) {
+    if (n == 1 || n == 4 || n % 4 == 2) {
         printf("No\n");
         return 0;
     }
@@ -27,4 +27,3 @@ int main() {
     printf("Yes\n%lld %lld\n", x, y);
     return 0;
 }
-// Time: O(1), Memory: O(1)
