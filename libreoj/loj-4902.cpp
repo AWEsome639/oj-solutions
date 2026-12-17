@@ -1,59 +1,76 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+static char inbuf[1 << 20];
+static size_t inpos = 0, inlen = 0;
+
+static inline char gc() {
+    if (inpos >= inlen) {
+        inlen = fread(inbuf, 1, sizeof(inbuf), stdin);
+        inpos = 0;
+        if (!inlen) return 0;
+    }
+    return inbuf[inpos++];
+}
+
+static int readInt() {
+    char c;
+    do { c = gc(); } while (c && c <= ' ');
+    int x = 0;
+    while (c >= '0' && c <= '9') { x = x * 10 + (c - '0'); c = gc(); }
+    return x;
+}
+
+static void readRow(char *s, int len) {
+    char c;
+    do { c = gc(); } while (c && c <= ' ');
+    for (int i = 0; i < len; i++) { s[i] = c; if (i + 1 < len) c = gc(); }
+    s[len] = 0;
+}
+
+static char paper[1005][1005];
+static unsigned char cov[1005][1005];
+static pair<int, int> offs[1000005];
+
 int main() {
-    int q;
-    scanf("%d", &q);
+    int q = readInt();
     while (q--) {
-        int n, m, a, b;
-        scanf("%d %d %d %d", &n, &m, &a, &b);
-        vector<string> paper(n);
-        for (int i = 0; i < n; i++) {
-            char buf[1005];
-            scanf("%s", buf);
-            paper[i] = buf;
-        }
-        vector<pair<int,int>> off;
-        int minDx = a;
+        int n = readInt(), m = readInt(), a = readInt(), b = readInt();
+        for (int i = 0; i < n; i++) readRow(paper[i], m);
+        int baseR = -1, baseC = -1, cnt = 0;
+        char row[1005];
         for (int i = 0; i < a; i++) {
-            char buf[1005];
-            scanf("%s", buf);
+            readRow(row, b);
             for (int j = 0; j < b; j++) {
-                if (buf[j] == 'x') {
-                    off.push_back({i, j});
-                    minDx = min(minDx, i);
+                if (row[j] == 'x') {
+                    if (baseR < 0) { baseR = i; baseC = j; }
+                    offs[cnt].first = i - baseR;
+                    offs[cnt].second = j - baseC;
+                    cnt++;
                 }
             }
         }
-        vector<vector<char>> cov(n, vector<char>(m, 0));
+        for (int i = 0; i < n; i++) memset(cov[i], 0, m);
         bool ok = true;
-        while (true) {
-            int tr = -1, tc = -1;
-            for (int i = 0; i < n && tr < 0; i++)
-                for (int j = 0; j < m; j++)
-                    if (paper[i][j] == 'x' && !cov[i][j]) { tr = i; tc = j; break; }
-            if (tr < 0) break;
-            bool placed = false;
-            for (auto &s : off) {
-                if (s.first != minDx) continue;
-                int ar = tr - s.first;
-                int ac = tc - s.second;
-                if (ar < 0 || ac < 0) continue;
-                bool good = true;
-                for (auto &t : off) {
-                    int rr = ar + t.first, cc = ac + t.second;
-                    if (rr >= n || cc >= m || paper[rr][cc] != 'x' || cov[rr][cc]) { good = false; break; }
+        for (int i = 0; i < n && ok; i++) {
+            for (int j = 0; j < m; j++) {
+                if (paper[i][j] != 'x' || cov[i][j]) continue;
+                for (int t = 0; t < cnt; t++) {
+                    int rr = i + offs[t].first;
+                    int cc = j + offs[t].second;
+                    if (rr < 0 || rr >= n || cc < 0 || cc >= m ||
+                        paper[rr][cc] != 'x' || cov[rr][cc]) {
+                        ok = false;
+                        break;
+                    }
                 }
-                if (good) {
-                    for (auto &t : off) cov[ar + t.first][ac + t.second] = 1;
-                    placed = true;
-                    break;
+                if (!ok) break;
+                for (int t = 0; t < cnt; t++) {
+                    cov[i + offs[t].first][j + offs[t].second] = 1;
                 }
             }
-            if (!placed) { ok = false; break; }
         }
-        printf("%s\n", ok ? "TAK" : "NIE");
+        fputs(ok ? "TAK\n" : "NIE\n", stdout);
     }
     return 0;
 }
-// Time: O(n m + placements * |stamp|), Memory: O(n m)
