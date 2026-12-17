@@ -24,11 +24,11 @@ int main() {
     // No __int128 array needed: the greedy decisions only use prefix sums and last-segment
     // lengths; the 128-bit answer is accumulated at the end along the pre[] chain.
     ll *S = (ll *)malloc(sizeof(ll) * (size_t)(n + 1));
-    ll *w = (ll *)malloc(sizeof(ll) * (size_t)(n + 1));
+    ll *key = (ll *)malloc(sizeof(ll) * (size_t)(n + 1));
     int *pre = (int *)malloc(sizeof(int) * (size_t)(n + 1));
     int *q = (int *)malloc(sizeof(int) * (size_t)(n + 1));
 
-    S[0] = 0; w[0] = 0; pre[0] = 0;
+    S[0] = 0; key[0] = 0; pre[0] = 0;
 
     if (type == 0) {
         for (int i = 1; i <= n; i++) {
@@ -55,40 +55,33 @@ int main() {
                 prev1 = bi;
             }
             while (seg < m && p[seg] < i) seg++;
-            ll len = hi[seg] - lo[seg] + 1;
-            curS += (bi % len) + lo[seg];
+            unsigned len = (unsigned)(hi[seg] - lo[seg] + 1);
+            ll ai = (len == 1) ? lo[seg] : (ll)((unsigned)bi % len) + lo[seg];
+            curS += ai;
             S[i] = curS;
         }
     }
 
-    // Greedy: pre[i] is the largest j with S[j] + w[j] <= S[i];
-    // monotone queue over key[j] = S[j] + w[j].
+    // Greedy: pre[i] is the largest j with S[j] + w[j] <= S[i]; monotone queue over
+    // key[j] = S[j] + w[j]. Storing key directly saves one array load per comparison.
     int l = 1, r = 0;
     q[0] = 0;
     for (int i = 1; i <= n; i++) {
         ll Si = S[i];
-        while (l <= r) {
-            int j = q[l];
-            if (Si >= S[j] + w[j]) l++;
-            else break;
-        }
+        while (l <= r && Si >= key[q[l]]) l++;
         int j = q[l - 1];
         ll wi = Si - S[j];
-        w[i] = wi;
         pre[i] = j;
         ll keyi = Si + wi;
-        while (l <= r) {
-            int jr = q[r];
-            if (keyi <= S[jr] + w[jr]) r--;
-            else break;
-        }
+        while (l <= r && keyi <= key[q[r]]) r--;
         q[++r] = i;
+        key[i] = keyi;
     }
 
     lll ans = 0;
     int cur = n;
     while (cur > 0) {
-        ll d = w[cur];
+        ll d = key[cur] - S[cur];
         ans += (lll)d * d;
         cur = pre[cur];
     }
@@ -97,4 +90,4 @@ int main() {
     fflush(stdout);
     return 0;
 }
-// Time: O(n), Memory: ~960MB at n=4e7 (S 320 + w 320 + pre 160 + q 160)
+// Time: O(n), Memory: ~960MB at n=4e7 (S 320 + key 320 + pre 160 + q 160)
