@@ -2,7 +2,9 @@
 using namespace std;
 
 struct Ant {
-    int id, level, hp, birthHp, x, y, px, py, age;
+    int id, level;
+    long long hp, birthHp;
+    int x, y, px, py, age;
     bool carrying, stuck;
 };
 
@@ -34,19 +36,10 @@ bool validDir(Ant &a, int dir) {
     return true;
 }
 
-double pointSegDist(int px, int py, int ax, int ay, int bx, int by) {
-    double vx = bx - ax, vy = by - ay;
-    double wx = px - ax, wy = py - ay;
-    double len2 = vx * vx + vy * vy;
-    if (len2 < 1e-12) return hypot(wx, wy);
-    double t = (wx * vx + wy * vy) / len2;
-    t = max(0.0, min(1.0, t));
-    double qx = ax + t * vx, qy = ay + t * vy;
-    return hypot(px - qx, py - qy);
-}
-
-int birthHp(int level) {
-    return (int)floor(4.0 * pow(1.1, level));
+long long birthHp(int level) {
+    double v = 4.0 * pow(1.1, (double)level);
+    if (!(v <= 4.0e18)) v = 4.0e18;
+    return (long long)floor(v);
 }
 
 void spawn() {
@@ -120,29 +113,47 @@ int main() {
             }
         }
 
-        vector<int> hit(ants.size(), 0);
+        vector<int> hit(ants.size(), 0);  // number of towers hitting each ant
         for (auto &tw : towers) {
-            int tx = tw.first, ty = tw.second;
+            long long tx = tw.first, ty = tw.second;
+            long long R2 = 1LL * r * r;
+            // target: carrying ant if within range; otherwise nearest ant
+            // (which must also be within range, all ants are considered).
             Ant *target = nullptr;
+            long long bestD2 = -1;
             if (cakeCarried) {
-                for (auto &a : ants) if (a.carrying) { target = &a; break; }
-            } else {
-                double best = 1e18;
+                for (auto &a : ants) if (a.carrying) {
+                    long long ex = a.x - tx, ey = a.y - ty;
+                    if (ex * ex + ey * ey <= R2) target = &a;
+                    break;
+                }
+            }
+            if (!target) {
                 for (auto &a : ants) {
-                    double dd = hypot(a.x - tx, a.y - ty);
-                    if (dd < best - 1e-9) { best = dd; target = &a; }
+                    long long ex = a.x - tx, ey = a.y - ty;
+                    long long dd = ex * ex + ey * ey;
+                    if (dd > R2) continue;
+                    if (bestD2 < 0 || dd < bestD2) { bestD2 = dd; target = &a; }
                 }
             }
             if (!target) continue;
-            if (hypot(target->x - tx, target->y - ty) > r + 1e-9) continue;
+            long long ax = tx, ay = ty, bx = target->x, by = target->y;
+            long long vx = bx - ax, vy = by - ay;
+            long long len2 = vx * vx + vy * vy;
             for (int i = 0; i < (int)ants.size(); i++) {
                 Ant &a = ants[i];
-                double dd = pointSegDist(a.x, a.y, tx, ty, target->x, target->y);
-                if (dd <= 0.5 + 1e-9) hit[i] = 1;
+                long long wx = a.x - ax, wy = a.y - ay;
+                if (wx == 0 && wy == 0) continue;
+                if (a.x == bx && a.y == by) { hit[i]++; continue; }
+                if (len2 == 0) continue;
+                long long dot = wx * vx + wy * vy;
+                if (dot <= 0 || dot >= len2) continue;
+                long long cr = wx * vy - wy * vx;
+                if (4 * cr * cr <= len2) hit[i]++;
             }
         }
         for (int i = 0; i < (int)ants.size(); i++)
-            if (hit[i]) ants[i].hp -= d;
+            if (hit[i]) ants[i].hp -= 1LL * d * hit[i];
 
         vector<Ant> alive;
         for (auto &a : ants) {
@@ -159,6 +170,8 @@ int main() {
             }
         }
 
+        if (gameOver) break;  // game-over second does not age ants
+
         for (int i = 0; i <= n; i++)
             for (int j = 0; j <= m; j++)
                 ph[i][j] = max(0, ph[i][j] - 1);
@@ -173,7 +186,6 @@ int main() {
         return a.age > b.age;
     });
     for (auto &a : ants)
-        printf("%d %d %d %d %d\n", a.age, a.level, a.hp, a.x, a.y);
+        printf("%d %d %lld %d %d\n", a.age, a.level, a.hp, a.x, a.y);
     return 0;
 }
-// Time: O(t * ants * s * grid), Memory: O(grid + ants)

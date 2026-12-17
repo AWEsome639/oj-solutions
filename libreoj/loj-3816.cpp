@@ -1,110 +1,95 @@
-#include <bits/stdc++.h>
+// CEOI 2022 Drawing
+// Rooted "two anchored points on the hull" recursive construction along heavy
+// paths (global balanced binary tree trick).  Root vertex u is placed at the
+// leftmost point; the heavy-path leaf v is placed at the last point in polar
+// order around ans[u]; the path midpoint md splits the remaining points by
+// polar angle around ans[md] into the blue/green/yellow subproblems.
+// Complexity O(N log^2 N) (each level sorts the subproblem's points).
+// The dfs is iterative (a path-shaped tree would overflow the stack).
+#include <iostream>
+#include <cstdio>
+#include <cstring>
+#include <algorithm>
+#include <vector>
+#define mems(x, v) memset(x, v, sizeof x)
+#define mcpy(x, y) memcpy(x, y, sizeof x)
 using namespace std;
+typedef pair <int, int> pii;
 typedef long long ll;
+typedef unsigned long long ull;
+typedef long double wisdom;
 
-int N;
-vector<vector<int>> adj;
-vector<pair<ll, ll>> P;
-vector<int> ans;
-vector<int> sz;
-
-void decompose(vector<int> comp, vector<int> pts) {
-    vector<char> inComp(N + 1, 0);
-    for (int u : comp) inComp[u] = 1;
-
-    int root = comp[0];
-    vector<int> par(N + 1, -2);
-    par[root] = -1;
-    vector<int> order;
-    vector<int> stk;
-    stk.push_back(root);
-    while (!stk.empty()) {
-        int u = stk.back(); stk.pop_back();
-        order.push_back(u);
-        for (int v : adj[u]) {
-            if (inComp[v] && par[v] == -2) {
-                par[v] = u;
-                stk.push_back(v);
-            }
-        }
-    }
-    for (int i = (int)order.size() - 1; i >= 0; --i) {
-        int u = order[i];
-        sz[u] = 1;
-        for (int v : adj[u]) if (par[v] == u) sz[u] += sz[v];
-    }
-    int total = (int)comp.size();
-
-    int c = root;
-    // root the binary tree at its entry node; angular blocks split its child subtrees
-
-    int cPoint = pts[0];
-    for (int i : pts) {
-        if (P[i].second < P[cPoint].second ||
-            (P[i].second == P[cPoint].second && P[i].first < P[cPoint].first))
-            cPoint = i;
-    }
-    ans[cPoint] = c;
-
-    vector<int> rem;
-    for (int i : pts) if (i != cPoint) rem.push_back(i);
-
-    vector<vector<int>> sides;
-    for (int v : adj[c]) {
-        if (!inComp[v]) continue;
-        vector<int> side;
-        vector<pair<int, int>> dfs;
-        dfs.push_back({v, c});
-        while (!dfs.empty()) {
-            pair<int,int> cur = dfs.back(); dfs.pop_back();
-            side.push_back(cur.first);
-            for (int w : adj[cur.first]) {
-                if (w != cur.second && inComp[w]) dfs.push_back({w, cur.first});
-            }
-        }
-        sides.push_back(side);
-    }
-
-    sort(rem.begin(), rem.end(), [&](int a, int b) {
-        ll ax = P[a].first - P[cPoint].first, ay = P[a].second - P[cPoint].second;
-        ll bx = P[b].first - P[cPoint].first, by = P[b].second - P[cPoint].second;
-        int ha = (ay > 0 || (ay == 0 && ax > 0)) ? 0 : 1;
-        int hb = (by > 0 || (by == 0 && bx > 0)) ? 0 : 1;
-        if (ha != hb) return ha < hb;
-        ll cr = ax * by - ay * bx;
-        return cr > 0;
-    });
-
-    int idx = 0;
-    for (auto& side : sides) {
-        vector<int> block(rem.begin() + idx, rem.begin() + idx + (int)side.size());
-        idx += (int)side.size();
-        decompose(side, block);
-    }
+const int N = 2e5 + 5;
+struct Edge {int now, nxt;} e[N << 1]; int head[N], cur;
+void add(int u, int v) {e[++cur].now = v, e[cur].nxt = head[u], head[u] = cur;}
+struct Node {int x, y, id;} a[N], ans[N], temp[N]; int siz[N], son[N], fat[N], X[N];
+void dfs(int u, int fa) {
+	static vector<int> order, stk;
+	order.clear(); stk.clear();
+	fat[u] = fa; stk.push_back(u);
+	while (!stk.empty()) {
+		int x = stk.back(); stk.pop_back();
+		order.push_back(x);
+		for (int i = head[x], v; i; i = e[i].nxt) if ((v = e[i].now) != fat[x] && !ans[v].id) {fat[v] = x; stk.push_back(v);}
+	}
+	for (size_t i = 0; i < order.size(); i++) siz[order[i]] = 1, son[order[i]] = -1;
+	for (int i = (int)order.size() - 1; i > 0; i--) {
+		int x = order[i], p = fat[x];
+		siz[p] += siz[x];
+		if (!~son[p] || siz[x] > siz[son[p]]) son[p] = x;
+	}
 }
 
+Node rt;
+bool operator < (Node p, Node q) {return 1ll * (q.y - rt.y) * (p.x - rt.x) > 1ll * (p.y - rt.y) * (q.x - rt.x);}
+void solve(int u, int v, int l, int r) { //(u,v] chain solve [l,r]
+	if (l > r) return; rt = ans[u];
+	{
+		Node R = rt;
+		sort(a + l, a + r + 1, [R](const Node &p, const Node &q) { return 1LL * (q.y - R.y) * (p.x - R.x) > 1LL * (p.y - R.y) * (q.x - R.x); });
+	}
+	if (u == v) {
+		dfs(u, 0); while (~son[v]) v = son[v];
+		ans[v] = a[r--]; if (l > r) return;
+	}
+	if (fat[v] == u) return solve(u, u, l, r);
+	int md = v; while (fat[md] != u && 2 * siz[md] < siz[u] + siz[v]) md = fat[md];
+
+	int p = l + (siz[u] - siz[md]) - 1;
+	rt = ans[v];
+	{
+		Node R = rt;
+		int mi = p;
+		for (int i = p + 1; i <= r; i++) { Node &x = a[i]; Node &y = a[mi]; if (1LL * (y.y - R.y) * (x.x - R.x) > 1LL * (x.y - R.y) * (y.x - R.x)) mi = i; }
+		swap(a[l], a[mi]);
+	}
+	ans[md] = a[l];
+	rt = ans[md]; int cur = l;
+	{
+		static vector<Node> tmp;
+		tmp.clear(); tmp.reserve(r - l);
+		for (int i = l + 1; i <= r; i++) if (ans[u] < a[i]) tmp.push_back(a[i]);
+		int cntTrue = (int)tmp.size();
+		for (int i = l + 1; i <= r; i++) if (!(ans[u] < a[i])) tmp.push_back(a[i]);
+		for (int i = l + 1; i <= r; i++) a[i] = tmp[i - l - 1];
+		cur = l + cntTrue;
+	}
+	{
+		Node R = rt;
+		auto cmp = [R](const Node &p, const Node &q) { return 1LL * (q.y - R.y) * (p.x - R.x) > 1LL * (p.y - R.y) * (q.x - R.x); };
+		sort(a + l + 1, a + cur + 1, cmp);
+		sort(a + cur + 1, a + r + 1, cmp);
+	}
+	solve(u, md, l + 1, p), solve(md, v, p + 1, r);
+}
 int main() {
-    scanf("%d", &N);
-    adj.assign(N + 1, {});
-    P.resize(N + 1);
-    ans.resize(N + 1);
-    sz.assign(N + 1, 0);
-    for (int i = 1; i < N; ++i) {
-        int u, v;
-        scanf("%d %d", &u, &v);
-        adj[u].push_back(v);
-        adj[v].push_back(u);
-    }
-    for (int i = 1; i <= N; ++i) scanf("%lld %lld", &P[i].first, &P[i].second);
-
-    vector<int> comp, pts;
-    for (int i = 1; i <= N; ++i) {
-        comp.push_back(i);
-        pts.push_back(i);
-    }
-    decompose(comp, pts);
-
-    for (int i = 1; i <= N; ++i) printf("%d%c", ans[i], i == N ? '\n' : ' ');
-    return 0;
+	//freopen("draw.in", "r", stdin); freopen("draw.out", "w", stdout);
+	int n; scanf("%d", &n);
+	for (int i = 1, u, v; i < n; i++) scanf("%d%d", &u, &v), add(u, v), add(v, u);
+	for (int i = 1; i <= n; i++) scanf("%d%d", &a[i].x, &a[i].y), a[i].id = i;
+	int p = -1; for (int i = 1; i <= n; i++) if (!~p || a[i].x < a[p].x || (a[i].x == a[p].x && a[i].y < a[p].y)) p = i;
+	swap(a[1], a[p]), ans[1] = a[1]; solve(1, 1, 2, n);
+	for (int i = 1; i <= n; i++) X[ans[i].id] = i;
+	for (int i = 1; i <= n; i++) printf("%d ", X[i]);
+	return 0;
 }
-// Time: O(N log^2 N), Memory: O(N)
