@@ -11,7 +11,7 @@ int main() {
     ios::sync_with_stdio(false);
     cin.tie(0);
     int n;
-    cin >> n;
+    if (!(cin >> n)) return 0;
     vector<Tablet> pos, neg;
     long long total = 0;
     for (int i = 1; i <= n; i++) {
@@ -32,9 +32,12 @@ int main() {
         return 0;
     }
     sort(pos.begin(), pos.end(), [](const Tablet &a, const Tablet &b) {
-        return a.mn < b.mn;
+        // Non-negative-balance strings: put the shallowest minimum prefix first
+        // (largest mn first); their balance only increases afterwards.
+        return a.mn > b.mn;
     });
     sort(neg.begin(), neg.end(), [](const Tablet &a, const Tablet &b) {
+        // Negative-balance strings: look from the end; sort by (bal - mn) descending.
         return (a.bal - a.mn) > (b.bal - b.mn);
     });
     vector<int> order;
