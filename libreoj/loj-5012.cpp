@@ -1,90 +1,70 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-const int INF = 65000;
-int n, m, k;
-vector<vector<int>> g;
-vector<int> comp, color, depth;
-vector<char> bip;
-int oddNode, oddLen;
-
-void bfsComp(int s, int id) {
-    queue<int> q;
-    q.push(s);
-    comp[s] = id;
-    color[s] = 0;
-    depth[s] = 0;
-    while (!q.empty()) {
-        int u = q.front(); q.pop();
-        for (size_t i = 0; i < g[u].size(); i++) {
-            int v = g[u][i];
-            if (comp[v] == -1) {
-                comp[v] = id;
-                color[v] = color[u] ^ 1;
-                depth[v] = depth[u] + 1;
-                q.push(v);
-            } else if (color[v] == color[u]) {
-                bip[id] = 0;
-                oddNode = u;
-                oddLen = depth[u] + depth[v] + 1;
-            }
-        }
+namespace IO {
+    static const int SZ = 1 << 22;
+    char buf[SZ];
+    int idx, size;
+    inline char getc() {
+        if (idx >= size) { size = (int)fread(buf, 1, SZ, stdin); idx = 0; if (!size) return 0; }
+        return buf[idx++];
+    }
+    template<class T> bool readInt(T &out) {
+        char c; T sign = 1;
+        do { c = getc(); if (!c) return false; } while (c <= ' ');
+        if (c == '-') { sign = -1; c = getc(); }
+        T val = 0;
+        while (c >= '0' && c <= '9') { val = val * 10 + (c - '0'); c = getc(); }
+        out = val * sign;
+        return true;
     }
 }
 
 int main() {
-    scanf("%d %d %d", &n, &m, &k);
-    g.assign(n, vector<int>());
+    int n, m, k;
+    if (!IO::readInt(n)) return 0;
+    IO::readInt(m); IO::readInt(k);
+    vector<vector<int>> g(n);
     for (int i = 0; i < m; i++) {
-        int a, b;
-        scanf("%d %d", &a, &b);
-        a--; b--;
-        g[a].push_back(b);
-        g[b].push_back(a);
+        int a, b; IO::readInt(a); IO::readInt(b); a--; b--;
+        g[a].push_back(b); g[b].push_back(a);
     }
-    comp.assign(n, -1);
-    color.assign(n, -1);
-    depth.assign(n, 0);
-    bip.push_back(1);
-    int id = 0;
-    for (int s = 0; s < n; s++) {
-        if (comp[s] != -1) continue;
-        bfsComp(s, id);
-        id++;
-        bip.push_back(1);
+    vector<int> head(n, -1), qnext(k), qt(k);
+    vector<long long> qd(k);
+    for (int i = 0; i < k; i++) {
+        int s, t; long long d;
+        IO::readInt(s); IO::readInt(t); IO::readInt(d);
+        s--; t--;
+        qt[i] = t; qd[i] = d; qnext[i] = head[s]; head[s] = i;
     }
-    vector<vector<unsigned short>> dist(n, vector<unsigned short>(n, INF));
+    vector<char> ans(k, 0);
+    int N2 = 2 * n;
+    vector<int> dist(N2), q(N2);
     for (int s = 0; s < n; s++) {
-        queue<int> q;
-        q.push(s);
-        dist[s][s] = 0;
-        while (!q.empty()) {
-            int u = q.front(); q.pop();
-            for (size_t i = 0; i < g[u].size(); i++) {
-                int v = g[u][i];
-                if (dist[s][v] == INF) {
-                    dist[s][v] = dist[s][u] + 1;
-                    q.push(v);
-                }
+        if (head[s] == -1) continue;
+        if (g[s].empty()) continue; // no walk of positive length exists from isolated s
+        for (int i = 0; i < N2; i++) dist[i] = -1;
+        int qh = 0, qt_ = 0;
+        int st = s << 1;
+        dist[st] = 0; q[qt_++] = st;
+        while (qh < qt_) {
+            int cur = q[qh++];
+            int v = cur >> 1, p = cur & 1, nd = dist[cur] + 1, np = p ^ 1;
+            const vector<int> &adjv = g[v];
+            for (size_t j = 0; j < adjv.size(); j++) {
+                int ns = (adjv[j] << 1) | np;
+                if (dist[ns] == -1) { dist[ns] = nd; q[qt_++] = ns; }
             }
         }
-    }
-    while (k--) {
-        int s, t; long long d;
-        scanf("%d %d %lld", &s, &t, &d);
-        s--; t--;
-        if (comp[s] != comp[t]) { printf("NIE\n"); continue; }
-        int dd = dist[s][t];
-        if (d < dd) { printf("NIE\n"); continue; }
-        if (bip[comp[s]]) {
-            if ((d & 1) == (dd & 1)) printf("TAK\n");
-            else printf("NIE\n");
-        } else {
-            if ((d & 1) == (dd & 1)) { printf("TAK\n"); continue; }
-            int f = dist[s][oddNode] + oddLen + dist[oddNode][t];
-            if (d >= f) printf("TAK\n"); else printf("NIE\n");
+        for (int it = head[s]; it != -1; it = qnext[it]) {
+            long long d = qd[it];
+            int val = dist[(qt[it] << 1) | (int)(d & 1)];
+            ans[it] = (val != -1 && (long long)val <= d) ? 1 : 0;
         }
     }
+    string out;
+    out.reserve((size_t)k * 4);
+    for (int i = 0; i < k; i++) out += ans[i] ? "TAK\n" : "NIE\n";
+    fwrite(out.data(), 1, out.size(), stdout);
     return 0;
 }
-// Time: O(n(n+m) + k), Memory: O(n^2 + n + m)
