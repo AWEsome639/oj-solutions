@@ -1,62 +1,92 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-int n;
-double x[1005], y[1005];
-int v[1005];
-double dp[1005][1005][2];
-int par[1005][1005][2];
-
-double dist(int a, int b) {
-    double dx = x[a] - x[b], dy = y[a] - y[b];
-    return sqrt(dx * dx + dy * dy);
-}
+static int n;
+static long double x[1005], y[1005], dmat[1005][1005];
+static long double dp[1005][1005][2];
+static signed char par[1005][1005][2];
+static int v[1005];
 
 int main() {
-    scanf("%d", &n);
+    freopen("tree.in", "r", stdin);
+    freopen("tree.out", "w", stdout);
+    if (scanf("%d", &n) != 1) return 0;
+    for (int i = 1; i <= n; ++i) scanf("%Lf %Lf", &x[i], &y[i]);
+    // highest vertex, ties broken by smallest index
     int k = 1;
-    for (int i = 1; i <= n; ++i) {
-        scanf("%lf %lf", &x[i], &y[i]);
-        if (y[i] > y[k] + 1e-12 || (fabs(y[i] - y[k]) < 1e-12 && i < k)) k = i;
+    for (int i = 2; i <= n; ++i) {
+        if (y[i] > y[k] + 1e-12 || (fabs(y[i] - y[k]) <= 1e-12 && i < k)) k = i;
     }
-    // cyclic order starting at k: k, k+1, ..., n, 1, ..., k-1
+    // cyclic order starting at k (counter-clockwise as given)
     int p = 0;
     for (int i = k; i <= n; ++i) v[p++] = i;
     for (int i = 1; i < k; ++i) v[p++] = i;
 
-    const double INF = 1e18;
-    for (int l = 0; l < n; ++l)
-        for (int r = 0; r < n; ++r)
-            dp[l][r][0] = dp[l][r][1] = INF;
-    dp[0][0][0] = dp[0][0][1] = 0;
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j) {
+            long double dx = x[v[i]] - x[v[j]], dy = y[v[i]] - y[v[j]];
+            dmat[i][j] = sqrt(dx * dx + dy * dy);
+        }
 
-    for (int len = 1; len < n; ++len) {
-        for (int l = 0; l + len <= n; ++l) {
-            int r = l + len - 1;
-            // extend left: new interval [l-1, r], end at l-1
-            if (l > 0) {
-                double o1 = dp[l][r][0] + dist(v[l], v[l - 1]);
-                double o2 = dp[l][r][1] + dist(v[r], v[l - 1]);
-                if (o1 < dp[l - 1][r][0]) { dp[l - 1][r][0] = o1; par[l - 1][r][0] = 0; }
-                if (o2 < dp[l - 1][r][0]) { dp[l - 1][r][0] = o2; par[l - 1][r][0] = 1; }
-            }
-            // extend right: new interval [l, r+1], end at r+1
-            if (r + 1 < n) {
-                double o1 = dp[l][r][0] + dist(v[l], v[r + 1]);
-                double o2 = dp[l][r][1] + dist(v[r], v[r + 1]);
-                if (o1 < dp[l][r + 1][1]) { dp[l][r + 1][1] = o1; par[l][r + 1][1] = 0; }
-                if (o2 < dp[l][r + 1][1]) { dp[l][r + 1][1] = o2; par[l][r + 1][1] = 1; }
+    const long double INF = 1e100L;
+    for (int a = 0; a < n; ++a)
+        for (int b = 0; a + b < n; ++b) {
+            dp[a][b][0] = dp[a][b][1] = INF;
+            par[a][b][0] = par[a][b][1] = 0;
+        }
+    dp[0][0][0] = dp[0][0][1] = 0.0L;
+
+    // (a,b,side): a vertices taken from the left end v[n-1],v[n-2],...
+    //             b vertices taken from the right end v[1],v[2],...
+    // side 0 = currently at v[(n-a)%n], side 1 = currently at v[b]
+    for (int len = 0; len < n - 1; ++len) {
+        for (int a = 0; a <= len; ++a) {
+            int b = len - a;
+            int idxL = (n - a) % n, idxR = b;
+            for (int side = 0; side < 2; ++side) {
+                long double cur = dp[a][b][side];
+                if (cur >= INF / 2) continue;
+                if (a + 1 < n) {
+                    int ni = (n - (a + 1)) % n;
+                    int from = side ? idxR : idxL;
+                    long double cand = cur + dmat[from][ni];
+                    if (cand < dp[a + 1][b][0]) {
+                        dp[a + 1][b][0] = cand;
+                        par[a + 1][b][0] = (signed char)side;
+                    }
+                }
+                if (b + 1 < n) {
+                    int ni = b + 1;
+                    int from = side ? idxR : idxL;
+                    long double cand = cur + dmat[from][ni];
+                    if (cand < dp[a][b + 1][1]) {
+                        dp[a][b + 1][1] = cand;
+                        par[a][b + 1][1] = (signed char)side;
+                    }
+                }
             }
         }
     }
 
-    int side = (dp[0][n - 1][0] < dp[0][n - 1][1]) ? 0 : 1;
+    long double best = INF;
+    int ba = n - 1, bs = 0;
+    for (int a = 0; a < n; ++a) {
+        int b = n - 1 - a;
+        for (int side = 0; side < 2; ++side) {
+            if (dp[a][b][side] < best) {
+                best = dp[a][b][side];
+                ba = a;
+                bs = side;
+            }
+        }
+    }
     vector<int> path;
-    int l = 0, r = n - 1;
-    while (l < r) {
-        path.push_back(v[side ? r : l]);
-        int ps = par[l][r][side];
-        if (side == 0) { --l; } else { --r; }
+    int a = ba, b = n - 1 - ba, side = bs;
+    while (a > 0 || b > 0) {
+        int idx = (side == 0) ? ((n - a) % n) : b;
+        path.push_back(v[idx]);
+        int ps = par[a][b][side];
+        if (side == 0) --a; else --b;
         side = ps;
     }
     path.push_back(v[0]);
@@ -64,4 +94,3 @@ int main() {
     for (int i = 0; i < n; ++i) printf("%d%c", path[i], i + 1 == n ? '\n' : ' ');
     return 0;
 }
-// Time: O(n^2), Memory: O(n^2)
