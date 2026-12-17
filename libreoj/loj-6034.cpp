@@ -33,13 +33,19 @@ void insert(int node, int nl, int nr, int ql, int qr, Line nw) {
     insert(node * 2 + 1, mid + 1, nr, ql, qr, nw);
 }
 
-double query(int node, int nl, int nr, int x) {
-    double res = tree[node].has ? tree[node].eval(x) : -1e18;
-    if (nl == nr) return res;
+double best;
+bool anyLine;
+
+void query(int node, int nl, int nr, int x) {
+    if (tree[node].has) {
+        double v = tree[node].eval(x);
+        if (!anyLine || v > best) best = v;
+        anyLine = true;
+    }
+    if (nl == nr) return;
     int mid = (nl + nr) / 2;
-    if (x <= mid) res = max(res, query(node * 2, nl, mid, x));
-    else res = max(res, query(node * 2 + 1, mid + 1, nr, x));
-    return res;
+    if (x <= mid) query(node * 2, nl, mid, x);
+    else query(node * 2 + 1, mid + 1, nr, x);
 }
 
 void addSegment(int x1, int y1, int x2, int y2) {
@@ -75,9 +81,11 @@ int main() {
         } else {
             int x0;
             scanf("%d", &x0);
-            double ans = query(1, 1, XMAX, x0);
-            if (ans < 0) ans = 0;
-            printf("%.10g\n", ans);
+            best = 0;
+            anyLine = false;
+            query(1, 1, XMAX, x0);
+            if (!anyLine) best = 0;
+            printf("%.10g\n", best);
         }
     }
     return 0;
