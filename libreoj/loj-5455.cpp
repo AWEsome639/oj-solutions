@@ -2,34 +2,36 @@
 using namespace std;
 
 int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(0);
     string A, B;
-    cin >> A >> B;
-    int NA = A.size(), NB = B.size();
+    if (!(cin >> A >> B)) return 0;
+    int n = (int)A.size(), m = (int)B.size();
 
     int LCP = 0;
-    while (LCP < NA && LCP < NB && A[LCP] == B[LCP]) LCP++;
+    while (LCP < n && LCP < m && A[LCP] == B[LCP]) LCP++;
     int RCS = 0;
-    while (RCS < NA && RCS < NB && A[NA - 1 - RCS] == B[NB - 1 - RCS]) RCS++;
+    while (RCS < n && RCS < m && A[n - 1 - RCS] == B[m - 1 - RCS]) RCS++;
 
-    vector<long long> pref(NA + 1, 0);
-    for (int i = 0; i < NA; i++) pref[i + 1] = pref[i] + (A[i] - '0');
+    vector<int> pref(n + 1, 0);
+    for (int i = 0; i < n; i++) pref[i + 1] = pref[i] + (A[i] - '0');
 
-    int bestL = -1, bestR = -1;
-    for (int p = 0; p <= LCP; p++) {
-        for (int s = 0; s <= RCS; s++) {
-            if (p + s >= NA) continue;
-            int rlen = NB - p - s;
-            if (rlen < 0 || rlen > 7) continue;
-            long long sumG = pref[NA - s] - pref[p];
-            long long val = 0;
-            for (int k = p; k < NB - s; k++) val = val * 10 + (B[k] - '0');
-            if (sumG == val) {
-                int L = p + 1, R = NA - s;
-                if (L > bestL || (L == bestL && R > bestR)) { bestL = L; bestR = R; }
+    int maxSum = 9 * n;
+    for (int i = 0; i < m && i <= LCP; i++) {
+        int val = 0;
+        for (int len = 1; len <= 7 && i + len <= m; len++) {
+            val = val * 10 + (B[i + len - 1] - '0');
+            if (len > 1 && B[i] == '0') continue;
+            if (val > maxSum) break;
+            int suf = m - (i + len);
+            if (suf > RCS) continue;
+            int r = n - suf;
+            if (r <= i) continue;
+            if (pref[r] - pref[i] == val) {
+                printf("%d %d\n", i + 1, r);
+                return 0;
             }
         }
     }
-    printf("%d %d\n", bestL, bestR);
     return 0;
 }
-// Time: O(NA * 7), Memory: O(NA)
