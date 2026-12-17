@@ -1,87 +1,73 @@
-#include <bits/stdc++.h>
+#include <cstdio>
+#include <algorithm>
 using namespace std;
-
-const int N = 8005, M = 805;
-int t, n, m;
-int p[N], siz[N];
-int f[N][M], g[N][M], h[N][M];
-struct Edge { int to, nxt; } e[N];
-int head[N], tot;
-
-void add_edge(int x, int v) {
-    ++tot;
-    e[tot].to = v;
-    e[tot].nxt = head[x];
-    head[x] = tot;
-}
-
-struct DSU {
-    int fa[N], d[N];
-    void init() {
-        for (int i = 1; i <= n; ++i) { fa[i] = i; d[i] = 0; }
-    }
-    int find(int x) {
-        if (x == fa[x]) return x;
-        int zx = find(fa[x]);
-        d[x] += d[fa[x]];
-        return fa[x] = zx;
-    }
-    int query(int x) {
-        find(x);
-        return d[x];
-    }
-} dsu[M];
-
-void dfs2(int x, int u, int j) {
-    f[x][j] = max(f[x][j], j * (j - 1) + g[u][j] + dsu[j].query(u));
-    for (int i = head[u]; i; i = e[i].nxt) {
-        int v = e[i].to;
-        dfs2(x, v, j + 1);
-    }
-}
-
-void dfs(int x) {
-    siz[x] = 1;
-    for (int i = head[x]; i; i = e[i].nxt) {
-        int v = e[i].to;
-        dfs(v);
-        siz[x] += siz[v];
-        for (int j = 1; j <= m; ++j) h[x][j] += f[v][j];
-    }
-    for (int j = 1; j <= m; ++j) {
-        f[x][j] = j * siz[x];
-        int sum = 0, maxn = -1000000000;
-        g[x][j] = j * siz[x];
-        for (int i = head[x]; i; i = e[i].nxt) {
-            int v = e[i].to;
-            dsu[j].fa[v] = x;
-            dsu[j].d[v] = h[x][j] - f[v][j];
-            sum += f[v][j];
-            maxn = max(maxn, g[v][j + 1] - f[v][j]);
-        }
-        g[x][j] = max(g[x][j], maxn + sum + j);
-    }
-    dfs2(x, x, 1);
-}
+const int N = 8005;
+int t, n, m0;
+int p[N], dep[N], siz[N];
+int head[N], nxt[N];
+int fcur[N], gcur_a[N], gcur_b[N], hcur[N], mx[N];
+int fa[N], dd[N];
+int bhead[N], bnxt[N];
+static int ancT[805][N];
 
 int main() {
-    scanf("%d", &t);
+    freopen("tree.in", "r", stdin);
+    freopen("tree.out", "w", stdout);
+    if (scanf("%d", &t) != 1) return 0;
     while (t--) {
-        tot = 0;
-        scanf("%d %d", &n, &m);
-        ++m;
-        for (int i = 1; i <= n; ++i) {
-            head[i] = 0;
-            for (int j = 1; j <= m; ++j) f[i][j] = g[i][j] = h[i][j] = 0;
+        scanf("%d %d", &n, &m0);
+        for (int i = 2; i <= n; ++i) scanf("%d", &p[i]);
+        dep[1] = 0;
+        for (int i = 2; i <= n; ++i) dep[i] = dep[p[i]] + 1;
+        for (int i = 1; i <= n; ++i) head[i] = -1;
+        for (int i = n; i >= 2; --i) { nxt[i] = head[p[i]]; head[p[i]] = i; }
+        for (int i = 1; i <= n; ++i) siz[i] = 1;
+        for (int i = n; i >= 2; --i) siz[p[i]] += siz[i];
+        int M = m0 + 1;
+        int *gnext = gcur_a, *gcur = gcur_b;
+        for (int i = 1; i <= n; ++i) { gnext[i] = 0; ancT[0][i] = i; }
+        for (int d = 1; d <= M - 1; ++d) {
+            for (int i = 1; i <= n; ++i)
+                ancT[d][i] = (dep[i] >= d) ? p[ancT[d - 1][i]] : 0;
         }
-        for (int i = 1; i <= m; ++i) dsu[i].init();
-        for (int i = 2; i <= n; ++i) {
-            scanf("%d", &p[i]);
-            add_edge(p[i], i);
+        int ans = 0;
+        for (int j = M; j >= 1; --j) {
+            int d = j - 1;
+            const int *anc = ancT[d];
+            for (int i = 1; i <= n; ++i) { bhead[i] = -1; hcur[i] = 0; mx[i] = -1000000000; }
+            for (int i = 1; i <= n; ++i) if (dep[i] >= d) {
+                int x = anc[i];
+                bnxt[i] = bhead[x]; bhead[x] = i;
+            }
+            for (int x = n; x >= 1; --x) {
+                fa[x] = x; dd[x] = 0;
+                int base = j * siz[x];
+                int g = base;
+                if (mx[x] > -500000000) { int cand = mx[x] + hcur[x] + j; if (cand > g) g = cand; }
+                gcur[x] = g;
+                fcur[x] = base;
+                for (int c = head[x]; c != -1; c = nxt[c]) { fa[c] = x; dd[c] = hcur[x] - fcur[c]; }
+                int best = fcur[x];
+                for (int u = bhead[x]; u != -1; u = bnxt[u]) {
+                    int r = u, s = 0;
+                    while (fa[r] != r) { s += dd[r]; r = fa[r]; }
+                    int cur = u, tot = s;
+                    while (fa[cur] != cur) { int y = fa[cur]; int dy = dd[cur]; fa[cur] = r; dd[cur] = tot; tot -= dy; cur = y; }
+                    int cand = j * (j - 1) + gcur[u] + s;
+                    if (cand > best) best = cand;
+                }
+                fcur[x] = best;
+                if (x > 1) {
+                    int pp = p[x];
+                    hcur[pp] += fcur[x];
+                    int v = gnext[x] - fcur[x];
+                    if (v > mx[pp]) mx[pp] = v;
+                }
+            }
+            if (j == 1) ans = gcur[1];
+            int *tmp = gnext; gnext = gcur; gcur = tmp;
         }
-        dfs(1);
-        printf("%d\n", g[1][1]);
+        printf("%d\n", ans);
     }
     return 0;
 }
-// Time: O(n*m), Memory: O(n*m)
