@@ -5,18 +5,30 @@ typedef long long ll;
 typedef __int128 lll;
 
 static void print128(lll x) {
-    if (x == 0) { printf("0"); return; }
-    string s;
-    while (x) { s += char('0' + (int)(x % 10)); x /= 10; }
-    reverse(s.begin(), s.end());
-    printf("%s", s.c_str());
+    if (x == 0) { putchar('0'); return; }
+    char buf[64];
+    int p = 0;
+    while (x > 0) { buf[p++] = char('0' + (int)(x % 10)); x /= 10; }
+    while (p--) putchar(buf[p]);
 }
 
 int main() {
-    int n, type;
-    scanf("%d %d", &n, &type);
+    // The judge requires file IO: partition.in / partition.out
+    freopen("partition.in", "r", stdin);
+    freopen("partition.out", "w", stdout);
 
-    vector<ll> S(n + 1, 0);
+    int n, type;
+    if (scanf("%d %d", &n, &type) != 2) return 0;
+
+    // Memory budget (n = 4e7): S 320MB + w 320MB + pre 160MB + q 160MB = 960MB (< 1024MB).
+    // No __int128 array needed: the greedy decisions only use prefix sums and last-segment
+    // lengths; the 128-bit answer is accumulated at the end along the pre[] chain.
+    ll *S = (ll *)malloc(sizeof(ll) * (size_t)(n + 1));
+    ll *w = (ll *)malloc(sizeof(ll) * (size_t)(n + 1));
+    int *pre = (int *)malloc(sizeof(int) * (size_t)(n + 1));
+    int *q = (int *)malloc(sizeof(int) * (size_t)(n + 1));
+
+    S[0] = 0; w[0] = 0; pre[0] = 0;
 
     if (type == 0) {
         for (int i = 1; i <= n; i++) {
@@ -32,6 +44,7 @@ int main() {
         for (int i = 1; i <= m; i++) scanf("%lld %lld %lld", &p[i], &lo[i], &hi[i]);
         ll prev2 = b1, prev1 = b2;
         int seg = 1;
+        ll curS = 0;
         for (int i = 1; i <= n; i++) {
             ll bi;
             if (i == 1) bi = b1;
@@ -41,29 +54,47 @@ int main() {
                 prev2 = prev1;
                 prev1 = bi;
             }
-            while (seg <= m && p[seg] < i) seg++;
+            while (seg < m && p[seg] < i) seg++;
             ll len = hi[seg] - lo[seg] + 1;
-            S[i] = S[i - 1] + (bi % len) + lo[seg];
+            curS += (bi % len) + lo[seg];
+            S[i] = curS;
         }
     }
 
-    vector<lll> f(n + 1, 0);
-    vector<ll> w(n + 1, 0);
-    vector<int> q(n + 2, 0);
-
+    // Greedy: pre[i] is the largest j with S[j] + w[j] <= S[i];
+    // monotone queue over key[j] = S[j] + w[j].
     int l = 1, r = 0;
     q[0] = 0;
     for (int i = 1; i <= n; i++) {
-        while (l <= r && S[i] - S[q[l]] >= w[q[l]]) l++;
+        ll Si = S[i];
+        while (l <= r) {
+            int j = q[l];
+            if (Si >= S[j] + w[j]) l++;
+            else break;
+        }
         int j = q[l - 1];
-        w[i] = S[i] - S[j];
-        f[i] = f[j] + (lll)w[i] * w[i];
-        while (l <= r && S[i] + w[i] <= S[q[r]] + w[q[r]]) r--;
+        ll wi = Si - S[j];
+        w[i] = wi;
+        pre[i] = j;
+        ll keyi = Si + wi;
+        while (l <= r) {
+            int jr = q[r];
+            if (keyi <= S[jr] + w[jr]) r--;
+            else break;
+        }
         q[++r] = i;
     }
 
-    print128(f[n]);
-    printf("\n");
+    lll ans = 0;
+    int cur = n;
+    while (cur > 0) {
+        ll d = w[cur];
+        ans += (lll)d * d;
+        cur = pre[cur];
+    }
+    print128(ans);
+    putchar('\n');
+    fflush(stdout);
     return 0;
 }
-// Time: O(n), Memory: O(n)
+// Time: O(n), Memory: ~960MB at n=4e7 (S 320 + w 320 + pre 160 + q 160)
