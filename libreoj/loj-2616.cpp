@@ -88,7 +88,7 @@ struct Big {
 
 int main() {
     int n;
-    scanf("%d", &n);
+    if (scanf("%d", &n) != 1) return 0;
     Big num(0), den(1);
     for (int i = 1; i <= n; i++) {
         // add n / i
@@ -129,12 +129,11 @@ int main() {
     }
     Big r = num.sub(den.mulSmall(q));
     Big d = den;
-    int W = max(r.digits(), d.digits());
     string qs = to_string(q);
     int prefix = (int)qs.size() + 1;
-    string top = string(prefix, ' ') + string(W - r.digits(), ' ') + r.str();
-    string mid = qs + " " + string(W, '-');
-    string bot = string(prefix, ' ') + string(W - d.digits(), ' ') + d.str();
+    string top = string(prefix, ' ') + r.str();
+    string mid = qs + " " + string(d.digits(), '-');
+    string bot = string(prefix, ' ') + d.str();
     printf("%s\n%s\n%s\n", top.c_str(), mid.c_str(), bot.c_str());
     return 0;
 }
