@@ -1,47 +1,53 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct Pair {
-    long long mx, my;
-    long long dx, dy;
-    double ang;
+struct Diag {
+    int mx, my;
+    long long len2;
+    int dx, dy;
 };
 
 int main() {
     int n;
-    scanf("%d", &n);
-    vector<long long> x(n), y(n);
-    for (int i = 0; i < n; i++) scanf("%lld %lld", &x[i], &y[i]);
+    if (scanf("%d", &n) != 1) return 0;
+    vector<int> x(n), y(n);
+    for (int i = 0; i < n; i++) scanf("%d %d", &x[i], &y[i]);
 
-    vector<Pair> p;
-    p.reserve((size_t)n * (n - 1) / 2);
+    size_t P = (size_t)n * (n - 1) / 2;
+    vector<Diag> v;
+    v.reserve(P);
     for (int i = 0; i < n; i++) {
         for (int j = i + 1; j < n; j++) {
-            Pair q;
-            q.mx = x[i] + x[j];
-            q.my = y[i] + y[j];
-            q.dx = x[j] - x[i];
-            q.dy = y[j] - y[i];
-            q.ang = atan2((double)q.dy, (double)q.dx);
-            p.push_back(q);
+            Diag d;
+            d.mx = x[i] + x[j];
+            d.my = y[i] + y[j];
+            long long dx = (long long)x[j] - x[i];
+            long long dy = (long long)y[j] - y[i];
+            d.len2 = dx * dx + dy * dy;
+            d.dx = (int)dx;
+            d.dy = (int)dy;
+            v.push_back(d);
         }
     }
 
-    sort(p.begin(), p.end(), [](const Pair& a, const Pair& b) {
+    sort(v.begin(), v.end(), [](const Diag &a, const Diag &b) {
         if (a.mx != b.mx) return a.mx < b.mx;
         if (a.my != b.my) return a.my < b.my;
-        return a.ang < b.ang;
+        return a.len2 < b.len2;
     });
 
-    long long best = 0;
-    int m = (int)p.size();
-    int i = 0;
+    long long best = 0; // twice the doubled area accumulator: store |cross| directly
+    size_t m = v.size();
+    size_t i = 0;
     while (i < m) {
-        int j = i;
-        while (j < m && p[j].mx == p[i].mx && p[j].my == p[i].my) j++;
-        for (int a = i; a < j; a++) {
-            for (int b = a + 1; b < j; b++) {
-                long long cross = p[a].dx * p[b].dy - p[a].dy * p[b].dx;
+        size_t j = i + 1;
+        while (j < m && v[j].mx == v[i].mx && v[j].my == v[i].my && v[j].len2 == v[i].len2) j++;
+        // Every two distinct diagonals in this group are diagonals of a rectangle.
+        // Its area is |d1 x d2| / 2.
+        for (size_t a = i; a < j; a++) {
+            long long ax = v[a].dx, ay = v[a].dy;
+            for (size_t b = a + 1; b < j; b++) {
+                long long cross = ax * v[b].dy - ay * v[b].dx;
                 if (cross < 0) cross = -cross;
                 if (cross > best) best = cross;
             }
@@ -52,4 +58,3 @@ int main() {
     printf("%lld\n", best / 2);
     return 0;
 }
-// Time: O(n^2 + sum g^2), Memory: O(n^2)

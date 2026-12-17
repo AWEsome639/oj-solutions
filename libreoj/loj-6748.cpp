@@ -1,70 +1,71 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+static int n, m;
+static int a[305];
+static int markc[305];
+static int sol[305][305];
+
+static void work1(int l, int r) {
+    if (l >= 1) for (int i = 1; i <= n; i += 2) sol[i][l] = 1;
+    if (r <= m) for (int i = 1; i <= n; i += 2) sol[i][r] = 1;
+    if (l == 0 && ((r - l) & 1)) l = -1;
+    for (int j = l + 1; j < r; ++j) {
+        int st = ((j - l) & 1) + 1;
+        for (int k = 0; k < a[j]; ++k, st += 2) sol[st][j] = 1;
+    }
+}
+
+static bool work2(int l, int r) {
+    if (l >= 1) for (int i = 1; i <= n; i += 2) sol[i][l] = 1;
+    if (r <= m) for (int i = 1; i <= n; i += 2) sol[i][r] = 1;
+    for (int j = l + 1; j <= r - 1; ++j) {
+        int bt, top;
+        if ((j - l) & 1) { bt = n; top = 2; }
+        else { bt = n - 1; top = 1; }
+        int rem = a[j];
+        for (int i = bt; rem > 0 && i >= 1 && sol[i][j - 1] != 1; i -= 2, --rem)
+            sol[i][j] = 1;
+        for (int i = top; rem > 0 && i <= n; i += 2, --rem)
+            sol[i][j] = 1;
+        if (rem > 0) return false;
+    }
+    for (int i = 1; i <= n; ++i)
+        if (sol[i][r - 1] == 1 && sol[i][r] == 1) return false;
+    return true;
+}
+
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-    int n, m;
-    cin >> n >> m;
-    vector<int> a(m);
-    for (int i = 0; i < m; ++i) cin >> a[i];
-
-    int evenCap = (n + 1) / 2;
-    int oddCap = n / 2;
-
-    for (int i = 0; i < m; ++i) {
-        if (a[i] > evenCap) {
-            cout << "No\n";
-            return 0;
-        }
+    if (scanf("%d %d", &n, &m) != 2) return 0;
+    for (int j = 1; j <= m; ++j) {
+        scanf("%d", &a[j]);
+        if (a[j] > (n + 1) / 2) { printf("No\n"); return 0; }
+        if (a[j] == (n + 1) / 2) markc[j] = 1;
     }
-
-    vector<int> p(m, 0);
-    for (int i = 0; i < m; ++i) {
-        if (a[i] == evenCap) {
-            p[i] = 0;
-        } else if (i == 0) {
-            p[i] = (a[i] <= oddCap) ? 1 : 0;
-        } else {
-            int opp = 1 - p[i - 1];
-            int oppCap = (opp == 0) ? evenCap : oddCap;
-            p[i] = (a[i] <= oppCap) ? opp : p[i - 1];
-        }
-    }
-
-    for (int i = 1; i < m; ++i) {
-        if (p[i] == p[i - 1]) {
-            int cap = (p[i] == 0) ? evenCap : oddCap;
-            if (a[i] + a[i - 1] > cap) {
-                cout << "No\n";
-                return 0;
+    memset(sol, 0, sizeof(sol));
+    if (n % 2 == 0) {
+        for (int j = 1; j <= m; ++j) {
+            for (int k = 0; k < a[j]; ++k) {
+                if (j % 2 == 0) sol[2 * k + 1][j] = 1;
+                else sol[2 * k + 2][j] = 1;
             }
         }
-    }
-
-    vector<vector<int>> board(n, vector<int>(m, 0));
-    vector<set<int>> occ(m);
-
-    for (int i = 0; i < m; ++i) {
-        int need = a[i];
-        for (int r = 0; r < n && need > 0; ++r) {
-            if (r % 2 != p[i]) continue;
-            if (i > 0 && p[i] == p[i - 1] && occ[i - 1].count(r)) continue;
-            board[r][i] = 1;
-            occ[i].insert(r);
-            --need;
+    } else {
+        int las = 0;
+        for (int j = 1; j <= m; ++j) {
+            if (!markc[j]) continue;
+            if (las == 0 || ((j - las) % 2 == 0)) work1(las, j);
+            else {
+                if (!work2(las, j)) { printf("No\n"); return 0; }
+            }
+            las = j;
         }
-        if (need > 0) {
-            cout << "No\n";
-            return 0;
-        }
+        if (las != m) work1(las, m + 1);
     }
-
-    cout << "Yes\n";
-    for (int r = 0; r < n; ++r) {
-        for (int i = 0; i < m; ++i) cout << board[r][i];
-        cout << '\n';
+    printf("Yes\n");
+    for (int i = 1; i <= n; ++i) {
+        for (int j = 1; j <= m; ++j) putchar(sol[i][j] ? '1' : '0');
+        putchar('\n');
     }
     return 0;
 }
-// Time: O(nm), Memory: O(nm)
