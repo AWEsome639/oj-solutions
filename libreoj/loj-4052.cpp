@@ -1,163 +1,243 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-int n, m;
-vector<vector<int>> adj;
-vector<vector<int>> eid;
-vector<vector<int>> ecol;
-vector<int> matchR, matchL, vis;
+struct Edge { int u, v, c; };
+struct DEdge { int to, col, id; };
 
-bool dfs(int u) {
-    for (int k = 0; k < (int)adj[u].size(); k++) {
-        int v = adj[u][k];
-        if (vis[v]) continue;
-        vis[v] = 1;
-        if (matchR[v] == 0 || dfs(matchR[v])) {
-            matchR[v] = u;
+int n, m;
+vector<Edge> edges;          // 1..m
+vector<vector<pair<int,int> > > adjL; // (right vertex, edge id)
+vector<int> matchL, matchR, distL;
+
+bool hk_bfs() {
+    queue<int> q;
+    bool found = false;
+    for (int u = 1; u <= n; u++) {
+        if (matchL[u] == 0) { distL[u] = 0; q.push(u); }
+        else distL[u] = -1;
+    }
+    while (!q.empty()) {
+        int u = q.front(); q.pop();
+        for (size_t k = 0; k < adjL[u].size(); k++) {
+            int v = adjL[u][k].first;
+            int w = matchR[v];
+            if (w == 0) found = true;
+            else if (distL[w] == -1) { distL[w] = distL[u] + 1; q.push(w); }
+        }
+    }
+    return found;
+}
+
+bool hk_dfs(int u) {
+    for (size_t k = 0; k < adjL[u].size(); k++) {
+        int v = adjL[u][k].first;
+        int w = matchR[v];
+        if (w == 0 || (distL[w] == distL[u] + 1 && hk_dfs(w))) {
             matchL[u] = v;
+            matchR[v] = u;
             return true;
         }
     }
-    return false;
-}
-
-vector<vector<int>> radj, rcol, rid;
-vector<int> rpar, rpe, rpref, rvis;
-int foundU, foundV, foundE;
-
-bool rdfs(int u) {
-    rvis[u] = 1;
-    for (int k = 0; k < (int)radj[u].size(); k++) {
-        int v = radj[u][k];
-        int c = rcol[u][k];
-        int id = rid[u][k];
-        if (!rvis[v]) {
-            rpar[v] = u;
-            rpe[v] = id;
-            rpref[v] = rpref[u] ^ c;
-            if (rdfs(v)) return true;
-        } else if (rvis[v] == 1) {
-            if ((rpref[u] ^ rpref[v] ^ c) == 1) {
-                foundU = u; foundV = v; foundE = id;
-                return true;
-            }
-        }
-    }
-    rvis[u] = 2;
+    distL[u] = -1;
     return false;
 }
 
 int main() {
     int T;
-    scanf("%d", &T);
+    if (scanf("%d", &T) != 1) return 0;
     while (T--) {
         scanf("%d %d", &n, &m);
-        adj.assign(n + 1, {});
-        eid.assign(n + 1, {});
-        ecol.assign(n + 1, {});
-        vector<int> U(m + 1), V(m + 1), C(m + 1);
+        edges.assign(m + 1, Edge());
+        adjL.assign(n + 1, vector<pair<int,int> >());
         for (int i = 1; i <= m; i++) {
             int u, v, c;
             scanf("%d %d %d", &u, &v, &c);
-            U[i] = u; V[i] = v; C[i] = c;
-            adj[u].push_back(v);
-            eid[u].push_back(i);
-            ecol[u].push_back(c);
+            edges[i].u = u; edges[i].v = v - n; edges[i].c = c;
+            adjL[u].push_back(make_pair(v - n, i));
         }
-        matchR.assign(2 * n + 1, 0);
         matchL.assign(n + 1, 0);
+        matchR.assign(n + 1, 0);
+        distL.assign(n + 1, 0);
         int matched = 0;
-        for (int u = 1; u <= n; u++) {
-            vis.assign(2 * n + 1, 0);
-            if (dfs(u)) matched++;
-        }
-        if (matched < n) {
-            printf("-1\n");
-            continue;
-        }
-        int black = 0;
-        for (int l = 1; l <= n; l++) {
-            int r = matchL[l];
-            for (int k = 0; k < (int)adj[l].size(); k++) {
-                if (adj[l][k] == r && ecol[l][k] == 1) { black++; break; }
+        // Hopcroft-Karp
+        while (true) {
+            // BFS building layers; use a fresh queue-free implementation
+            queue<int> q;
+            bool found = false;
+            for (int u = 1; u <= n; u++) {
+                if (matchL[u] == 0) { distL[u] = 0; q.push(u); }
+                else distL[u] = -1;
             }
+            while (!q.empty()) {
+                int u = q.front(); q.pop();
+                for (size_t k = 0; k < adjL[u].size(); k++) {
+                    int v = adjL[u][k].first;
+                    int w = matchR[v];
+                    if (w == 0) found = true;
+                    else if (distL[w] == -1) { distL[w] = distL[u] + 1; q.push(w); }
+                }
+            }
+            if (!found) break;
+            int aug = 0;
+            for (int u = 1; u <= n; u++) {
+                if (matchL[u] == 0 && hk_dfs(u)) aug++;
+            }
+            if (aug == 0) break;
+            matched += aug;
         }
+        if (matched < n) { printf("-1\n"); continue; }
 
-        if (black % 2 == 1) {
-            radj.assign(2 * n + 1, {});
-            rcol.assign(2 * n + 1, {});
-            rid.assign(2 * n + 1, {});
-            for (int l = 1; l <= n; l++) {
-                for (int k = 0; k < (int)adj[l].size(); k++) {
-                    int r = adj[l][k];
-                    int id = eid[l][k];
-                    int c = ecol[l][k];
-                    if (matchL[l] == r) {
-                        radj[r].push_back(l);
-                        rcol[r].push_back(c);
-                        rid[r].push_back(id);
-                    } else {
-                        radj[l].push_back(r);
-                        rcol[l].push_back(c);
-                        rid[l].push_back(id);
-                    }
-                }
-            }
-            rpar.assign(2 * n + 1, 0);
-            rpe.assign(2 * n + 1, 0);
-            rpref.assign(2 * n + 1, 0);
-            rvis.assign(2 * n + 1, 0);
-            foundU = foundV = foundE = 0;
-            for (int s = 1; s <= 2 * n && !foundU; s++) {
-                if (!rvis[s]) rdfs(s);
-            }
-            if (!foundU) {
-                printf("-1\n");
-                continue;
-            }
-            set<int> flipped;
-            int cur = foundU;
-            while (cur != foundV) {
-                flipped.insert(rpe[cur]);
-                cur = rpar[cur];
-            }
-            flipped.insert(foundE);
-            vector<int> newMatchL(n + 1, 0), newMatchR(2 * n + 1, 0);
-            for (int l = 1; l <= n; l++) {
-                for (int k = 0; k < (int)adj[l].size(); k++) {
-                    int r = adj[l][k];
-                    int id = eid[l][k];
-                    bool wasMatched = (matchL[l] == r);
-                    bool inCycle = flipped.count(id) > 0;
-                    bool nowMatched = inCycle ? !wasMatched : wasMatched;
-                    if (nowMatched) { newMatchL[l] = r; newMatchR[r] = l; }
-                }
-            }
-            matchL = newMatchL;
-            matchR = newMatchR;
-            black = 0;
-            for (int l = 1; l <= n; l++) {
-                int r = matchL[l];
-                for (int k = 0; k < (int)adj[l].size(); k++) {
-                    if (adj[l][k] == r && ecol[l][k] == 1) { black++; break; }
-                }
-            }
-            if (black % 2 == 1) {
-                printf("-1\n");
-                continue;
-            }
-        }
-
+        vector<int> matchEdge(n + 1, 0);
+        int blackParity = 0;
         for (int l = 1; l <= n; l++) {
-            int r = matchL[l];
-            for (int k = 0; k < (int)adj[l].size(); k++) {
-                if (adj[l][k] == r) {
-                    printf("%d%c", eid[l][k], l == n ? '\n' : ' ');
+            for (size_t k = 0; k < adjL[l].size(); k++) {
+                if (adjL[l][k].first == matchL[l]) {
+                    matchEdge[l] = adjL[l][k].second;
+                    blackParity ^= edges[matchEdge[l]].c;
                     break;
                 }
             }
         }
+        if (blackParity % 2 == 0) {
+            for (int l = 1; l <= n; l++) printf("%d%c", matchEdge[l], l == n ? '\n' : ' ');
+            continue;
+        }
+        // Need an alternating cycle whose color xor is 1.
+        // Build directed graph on 2n vertices: unmatched L->R, matched R->L.
+        int V = 2 * n;
+        vector<vector<DEdge> > D(V + 1), RD(V + 1);
+        for (int i = 1; i <= m; i++) {
+            int u = edges[i].u, v = edges[i].v + n, c = edges[i].c;
+            int a, b;
+            if (matchL[u] == edges[i].v) { a = v; b = u; } // matched: R -> L
+            else { a = u; b = v; }                          // unmatched: L -> R
+            D[a].push_back(DEdge{b, c, i});
+            RD[b].push_back(DEdge{a, c, i});
+        }
+        // Kosaraju (iterative to be safe)
+        vector<char> vis(V + 1, 0);
+        vector<int> order;
+        order.reserve(V);
+        for (int s = 1; s <= V; s++) {
+            if (vis[s]) continue;
+            vector<pair<int,int> > st;
+            st.push_back(make_pair(s, 0));
+            vis[s] = 1;
+            while (!st.empty()) {
+                int u = st.back().first;
+                int &idx = st.back().second;
+                if (idx < (int)D[u].size()) {
+                    int v = D[u][idx++].to;
+                    if (!vis[v]) { vis[v] = 1; st.push_back(make_pair(v, 0)); }
+                } else {
+                    order.push_back(u);
+                    st.pop_back();
+                }
+            }
+        }
+        vector<int> comp(V + 1, -1);
+        int cc = 0;
+        for (int i = V - 1; i >= 0; i--) {
+            int s = order[i];
+            if (comp[s] != -1) continue;
+            vector<int> st; st.push_back(s); comp[s] = cc;
+            while (!st.empty()) {
+                int u = st.back(); st.pop_back();
+                for (size_t k = 0; k < RD[u].size(); k++) {
+                    int v = RD[u][k].to;
+                    if (comp[v] == -1) { comp[v] = cc; st.push_back(v); }
+                }
+            }
+            cc++;
+        }
+        vector<vector<int> > members(cc);
+        for (int v = 1; v <= V; v++) members[comp[v]].push_back(v);
+
+        vector<char> inMatch(m + 1, 0);
+        for (int l = 1; l <= n; l++) inMatch[matchEdge[l]] = 1;
+
+        bool done = false;
+        // product graph states: (node, parity), id = node*2 + parity
+        int S = 2 * (V + 1);
+        vector<int> par(S, -1), pedge(S, -1);
+        vector<int> qstates;
+        for (int cid = 0; cid < cc && !done; cid++) {
+            if (members[cid].size() <= 1) continue;
+            int r = members[cid][0];
+            fill(par.begin(), par.end(), -1);
+            qstates.clear();
+            int start = r * 2 + 0;
+            par[start] = start; // mark visited
+            qstates.push_back(start);
+            int target = -1;
+            for (size_t qi = 0; qi < qstates.size() && target == -1; qi++) {
+                int st = qstates[qi];
+                int u = st >> 1, p = st & 1;
+                for (size_t k = 0; k < D[u].size(); k++) {
+                    int v = D[u][k].to;
+                    if (comp[v] != cid) continue;
+                    int np = p ^ D[u][k].col;
+                    int ns = v * 2 + np;
+                    if (par[ns] != -1) continue;
+                    par[ns] = st;
+                    pedge[ns] = D[u][k].id;
+                    if (ns == r * 2 + 1) { target = ns; break; }
+                    qstates.push_back(ns);
+                }
+            }
+            if (target == -1) continue;
+            // reconstruct closed walk
+            vector<int> statePath, edgePath;
+            int cur = target;
+            while (cur != start) {
+                statePath.push_back(cur);
+                edgePath.push_back(pedge[cur]);
+                cur = par[cur];
+            }
+            statePath.push_back(start);
+            reverse(statePath.begin(), statePath.end());
+            reverse(edgePath.begin(), edgePath.end());
+            vector<int> vert; // vert[0..k]
+            for (size_t i = 0; i < statePath.size(); i++) vert.push_back(statePath[i] >> 1);
+            // reduce odd closed walk to a simple odd cycle
+            while (true) {
+                int len = (int)edgePath.size();
+                vector<int> pref(len + 1, 0);
+                for (int i = 0; i < len; i++) pref[i + 1] = pref[i] ^ edges[edgePath[i]].c;
+                vector<int> last(V + 1, -1);
+                int fi = -1, fj = -1;
+                for (int i = 0; i <= len; i++) {
+                    if (last[vert[i]] != -1) { fi = last[vert[i]]; fj = i; break; }
+                    last[vert[i]] = i;
+                }
+                if (fi == -1 || (fi == 0 && fj == len)) break;
+                if ((pref[fj] ^ pref[fi]) == 1) {
+                    vector<int> nv, ne;
+                    for (int i = fi; i <= fj; i++) nv.push_back(vert[i]);
+                    for (int i = fi; i < fj; i++) ne.push_back(edgePath[i]);
+                    vert.swap(nv); edgePath.swap(ne);
+                } else {
+                    vector<int> nv, ne;
+                    for (int i = 0; i <= fi; i++) nv.push_back(vert[i]);
+                    for (int i = fj + 1; i <= len; i++) nv.push_back(vert[i]);
+                    for (int i = 0; i < fi; i++) ne.push_back(edgePath[i]);
+                    for (int i = fj; i < len; i++) ne.push_back(edgePath[i]);
+                    vert.swap(nv); edgePath.swap(ne);
+                }
+            }
+            for (size_t i = 0; i < edgePath.size(); i++) inMatch[edgePath[i]] ^= 1;
+            done = true;
+        }
+        if (!done) { printf("-1\n"); continue; }
+        // gather new matching edges
+        for (int l = 1; l <= n; l++) {
+            int e = 0;
+            for (size_t k = 0; k < adjL[l].size(); k++) {
+                if (inMatch[adjL[l][k].second]) { e = adjL[l][k].second; break; }
+            }
+            matchEdge[l] = e;
+        }
+        for (int l = 1; l <= n; l++) printf("%d%c", matchEdge[l], l == n ? '\n' : ' ');
     }
     return 0;
 }
-// Time: O(T * n * m), Memory: O(n + m)
