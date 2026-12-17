@@ -1,15 +1,26 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-const int MAXC = 100000;
+static const int ROWS = 50;
+static const int COLS = 100000;
+static const int W = COLS + 1; // successor row width, with sentinel at COLS
 
-int L;
-vector<int> parent;
-vector<pair<int,int>> covered[51];
+static int nxtArr[ROWS * W];
+static vector<int> parent;
+static vector<int> dsuSize;
 
-int idx(int x, int y) { return (x - 1) * MAXC + (y - 1); }
+static inline int findNext(int a) {
+    int r = a;
+    while (nxtArr[r] != r) r = nxtArr[r];
+    while (nxtArr[a] != r) {
+        int t = nxtArr[a];
+        nxtArr[a] = r;
+        a = t;
+    }
+    return r;
+}
 
-int find(int a) {
+static inline int findp(int a) {
     while (parent[a] != a) {
         parent[a] = parent[parent[a]];
         a = parent[a];
@@ -17,73 +28,75 @@ int find(int a) {
     return a;
 }
 
-void unite(int a, int b) {
-    a = find(a); b = find(b);
-    if (a != b) parent[a] = b;
+static inline void unite(int a, int b) {
+    a = findp(a); b = findp(b);
+    if (a == b) return;
+    if (dsuSize[a] > dsuSize[b]) { int t = a; a = b; b = t; }
+    parent[a] = b;
+    dsuSize[b] += dsuSize[a];
 }
 
-void addCell(int x, int y) {
-    int id = idx(x, y);
-    if (parent[id] != -1) return;
-    parent[id] = id;
-    if (x > 1 && parent[idx(x - 1, y)] != -1) unite(id, idx(x - 1, y));
-    if (x < 50 && parent[idx(x + 1, y)] != -1) unite(id, idx(x + 1, y));
-    if (y > 1 && parent[idx(x, y - 1)] != -1) unite(id, idx(x, y - 1));
-    if (y < MAXC && parent[idx(x, y + 1)] != -1) unite(id, idx(x, y + 1));
-}
-
-void flood(int x1, int y1, int x2, int y2) {
-    if (x1 > x2) swap(x1, x2);
-    if (y1 > y2) swap(y1, y2);
-    for (int x = x1; x <= x2; x++) {
-        vector<pair<int,int>> pieces;
-        pieces.push_back({y1, y2});
-        for (auto &iv : covered[x]) {
-            int cl = iv.first, cr = iv.second;
-            vector<pair<int,int>> nxt;
-            for (auto &p : pieces) {
-                int pl = p.first, pr = p.second;
-                if (cr < pl || cl > pr) {
-                    nxt.push_back({pl, pr});
-                } else {
-                    if (pl < cl) nxt.push_back({pl, cl - 1});
-                    if (pr > cr) nxt.push_back({cr + 1, pr});
-                }
-            }
-            pieces = nxt;
-        }
-        for (auto &p : pieces)
-            for (int y = p.first; y <= p.second; y++) addCell(x, y);
-
-        covered[x].push_back({y1, y2});
-        sort(covered[x].begin(), covered[x].end());
-        vector<pair<int,int>> merged;
-        for (auto &iv : covered[x]) {
-            if (!merged.empty() && iv.first <= merged.back().second + 1)
-                merged.back().second = max(merged.back().second, iv.second);
-            else
-                merged.push_back(iv);
-        }
-        covered[x].swap(merged);
+static char inbuf[1 << 20];
+static int inpos = 0, inlen = 0;
+static inline int readInt() {
+    int c;
+    for (;;) {
+        if (inpos >= inlen) { inlen = (int)fread(inbuf, 1, sizeof(inbuf), stdin); inpos = 0; if (inlen <= 0) return -1; }
+        c = (unsigned char)inbuf[inpos++];
+        if (c > ' ') break;
     }
+    int x = 0;
+    while (c > ' ') {
+        x = x * 10 + (c - '0');
+        if (inpos >= inlen) { inlen = (int)fread(inbuf, 1, sizeof(inbuf), stdin); inpos = 0; if (inlen <= 0) break; }
+        c = (unsigned char)inbuf[inpos++];
+    }
+    return x;
 }
 
 int main() {
-    scanf("%d", &L);
-    parent.assign(50 * MAXC, -1);
-    for (int i = 0; i < L; i++) {
-        int t, x1, y1, x2, y2;
-        scanf("%d %d %d %d %d", &t, &x1, &y1, &x2, &y2);
+    int L = readInt();
+    if (L <= 0) return 0;
+    parent.assign((size_t)ROWS * COLS, -1);
+    dsuSize.assign((size_t)ROWS * COLS, 1);
+    for (int i = 0; i < ROWS * W; i++) nxtArr[i] = i;
+    string out;
+    out.reserve((size_t)L * 2);
+    for (int qi = 0; qi < L; qi++) {
+        int t = readInt();
+        int x1 = readInt(), y1 = readInt(), x2 = readInt(), y2 = readInt();
         if (t == 0) {
-            flood(x1, y1, x2, y2);
+            if (x1 > x2) { int tmp = x1; x1 = x2; x2 = tmp; }
+            if (y1 > y2) { int tmp = y1; y1 = y2; y2 = tmp; }
+            --x1; --x2; --y1; --y2;
+            for (int x = x1; x <= x2; x++) {
+                int base = x * W;
+                int pos = findNext(base + y1);
+                int end = base + y2;
+                int rowBase = x * COLS;
+                while (pos <= end) {
+                    int y = pos - base;
+                    int id = rowBase + y;
+                    parent[id] = id;
+                    dsuSize[id] = 1;
+                    if (x > 0) { int nb = id - COLS; if (parent[nb] != -1) unite(id, nb); }
+                    if (x + 1 < ROWS) { int nb = id + COLS; if (parent[nb] != -1) unite(id, nb); }
+                    if (y > 0) { int nb = id - 1; if (parent[nb] != -1) unite(id, nb); }
+                    if (y + 1 < COLS) { int nb = id + 1; if (parent[nb] != -1) unite(id, nb); }
+                    nxtArr[pos] = findNext(pos + 1);
+                    pos = findNext(pos);
+                }
+            }
         } else {
-            int a = idx(x1, y1), b = idx(x2, y2);
-            if (parent[a] != -1 && parent[b] != -1 && find(a) == find(b))
-                printf("1\n");
-            else
-                printf("0\n");
+            --x1; --y1; --x2; --y2;
+            int a = x1 * COLS + y1;
+            int b = x2 * COLS + y2;
+            bool ok = false;
+            if (parent[a] != -1 && parent[b] != -1) ok = (findp(a) == findp(b));
+            out.push_back(ok ? '1' : '0');
+            out.push_back('\n');
         }
     }
+    fwrite(out.data(), 1, out.size(), stdout);
     return 0;
 }
-// Time: O(L * area + N*C*alpha), Memory: O(N*C)
