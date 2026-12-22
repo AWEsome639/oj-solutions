@@ -1,3 +1,22 @@
-#include <bits/stdc++.h>
+#include<bits/stdc++.h>
 using namespace std;
-int main(){int t;scanf("%d",&t);for(int tc=0;tc<t;tc++){int l,c;scanf("%d %d",&l,&c);if(tc)printf("\n");string out;out.reserve(l*(c+1));for(int i=0;i<l;i++){for(int j=0;j<c;j++)out+=((i==0||i==l-1||j==0||j==c-1)?'*':'.');out+='\n';}fputs(out.c_str(),stdout);}return 0;}
+int main() {
+    int t; cin>>t;
+    while(t--) {
+        int l,c; cin>>l>>c;
+        for(int i=0;i<l;i++) {
+            if(l==1 || c==1) {
+                for(int j=0;j<c;j++) cout<<'*';
+            } else if(i==0||i==l-1) {
+                for(int j=0;j<c;j++) cout<<'*';
+            } else {
+                cout<<'*';
+                for(int j=1;j<c-1;j++) cout<<'.';
+                cout<<'*';
+            }
+            cout<<'\n';
+        }
+        cout<<'\n';
+    }
+    return 0;
+}
