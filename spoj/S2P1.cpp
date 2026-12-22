@@ -1,0 +1,3 @@
+#include <bits/stdc++.h>
+using namespace std;
+int main(){int N;if(scanf("%d",&N)!=1)return 0;string out;out.reserve((size_t)N*12);char buf[32];for(int i=0;i<N;i++){int a,b;char op;if(scanf("%d %c %d",&a,&op,&b)!=3){char line[256];if(!fgets(line,sizeof(line),stdin))break;sscanf(line,"%d %c %d",&a,&op,&b);}long long r=0;bool err=false;if(op=='+')r=(long long)a+b;else if(op=='-')r=(long long)a-b;else if(op=='*')r=(long long)a*b;else if(op=='/'){if(b==0){out+="Error\n";continue;}r=(long long)a/b;}else if(op=='%'){if(b==0){out+="Error\n";continue;}r=(long long)a%b;}else if(op=='&')r=a&b;else if(op=='|')r=a|b;else if(op=='^')r=a^b;else{out+="Error\n";continue;}int l=sprintf(buf,"%lld\n",r);out.append(buf,l);}fwrite(out.data(),1,out.size(),stdout);return 0;}
