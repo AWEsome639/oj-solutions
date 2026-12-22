@@ -1,0 +1,3 @@
+#include <bits/stdc++.h>
+using namespace std;
+int main(){int n,m;if(scanf("%d %d",&n,&m)!=2)return 0;vector<int> head(n+1,-1),to(m),nxt(m),indeg(n+1,0);for(int e=0;e<m;e++){int x,y;scanf("%d %d",&x,&y);to[e]=y;nxt[e]=head[x];head[x]=e;indeg[y]++;}priority_queue<int,vector<int>,greater<int> > pq;for(int i=1;i<=n;i++)if(indeg[i]==0)pq.push(i);vector<int> res;res.reserve(n);while(!pq.empty()){int u=pq.top();pq.pop();res.push_back(u);for(int e=head[u];e!=-1;e=nxt[e]){int v=to[e];if(--indeg[v]==0)pq.push(v);}}if((int)res.size()!=n){printf("Sandro fails.\n");return 0;}string out;out.reserve((size_t)n*7);char buf[16];for(int i=0;i<n;i++){int l=sprintf(buf,"%d%c",res[i],i+1<n?' ':'\n');out.append(buf,l);}fwrite(out.data(),1,out.size(),stdout);return 0;}
