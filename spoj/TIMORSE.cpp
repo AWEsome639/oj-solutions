@@ -1,0 +1,4 @@
+#include <bits/stdc++.h>
+using namespace std;
+int main(){string code[26]={".-","-...","-.-.","-..",".","..-.","--.","....","..",".---","-.-",".-..","--","-.","---",".--.","--.-",".-.","...","-","..-","...-",".--","-..-","-.--","--.."};
+int T;if(scanf("%d",&T)!=1)return 0;string line;getline(cin,line);while(T--){getline(cin,line);while(!line.empty()&&line.back()=='\r')line.pop_back();long long total=0;int wc=0;size_t i=0;int n=line.size();while(i<(size_t)n){while(i<(size_t)n&&line[i]==' ')i++;if(i>=(size_t)n)break;size_t j=i;while(j<(size_t)n&&line[j]!=' ')j++;string w=line.substr(i,j-i);long long wd=0;for(size_t k=0;k<w.size();k++){char c=tolower((unsigned char)w[k]);if(c<'a'||c>'z')continue;const string&cd=code[c-'a'];long long cdur=0;for(char ch:cd)cdur+=(ch=='.'?1:3);cdur+=(long long)cd.size()-1;if(k>0)wd+=3;wd+=cdur;}if(wc>0)total+=7;total+=wd;wc++;i=j;}cout<<line<<": length = "<<total<<"\n";}return 0;}
