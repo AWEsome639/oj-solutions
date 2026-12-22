@@ -1,0 +1,5 @@
+#include <bits/stdc++.h>
+using namespace std;
+const long long MOD=1000000007;
+static inline pair<char,char> opts(char ch){unsigned char o=(unsigned char)ch;if(o>='A'&&o<='Z'){char pr=(char)('A'+(o-'A'+25)%26);char nx=(char)('A'+(o-'A'+1)%26);return {pr,nx};}return {(char)(o-1),(char)(o+1)};}
+int main(){int T;if(scanf("%d",&T)!=1)return 0;while(T--){static char sbuf[6000];scanf("%s",sbuf);string s(sbuf);int k;scanf("%d",&k);vector<int> isfixed(s.size(),0);for(int i=0;i<k;i++){int p;scanf("%d",&p);if(p>=0&&p<(int)s.size())isfixed[p]=1;}auto o0=opts(s[0]);char c0[2]={o0.first,o0.second};long long dp[2];if(isfixed[0]){dp[0]=0;dp[1]=1;}else{dp[0]=1;dp[1]=1;}for(int i=1;i<(int)s.size();i++){auto o=opts(s[i]);char cur[2]={o.first,o.second};long long nd[2]={0,0};for(int j=0;j<2;j++){if(isfixed[i]&&j==0)continue;long long tot=0;for(int q=0;q<2;q++){if(dp[q]&&c0[q]!=cur[j])tot+=dp[q];}nd[j]=tot%MOD;}dp[0]=nd[0];dp[1]=nd[1];c0[0]=cur[0];c0[1]=cur[1];}printf("%lld\n",(dp[0]+dp[1])%MOD);}return 0;}

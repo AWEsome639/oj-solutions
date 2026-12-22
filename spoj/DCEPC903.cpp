@@ -1,0 +1,3 @@
+#include <bits/stdc++.h>
+using namespace std;
+int main(){int T;if(scanf("%d",&T)!=1)return 0;string out;char buf[32];for(int cs=1;cs<=T;cs++){int N;char enc[2005];scanf("%d %s",&N,enc);int l=sprintf(buf,"Test %d:\n",cs);out+=buf;vector<string> sols;for(int b0=0;b0<=1;b0++){vector<int> b(N,0);b[0]=b0;bool ok=true;if(N==1){if(enc[0]-'0'!=b0)ok=false;}else{b[1]=enc[0]-'0'-b0;if(b[1]<0||b[1]>1)ok=false;int i=1;while(ok&&i<N-1){int nx=enc[i]-'0'-b[i]-b[i-1];if(nx<0||nx>1){ok=false;break;}b[i+1]=nx;i++;}if(ok){if(b[N-2]+b[N-1]!=enc[N-1]-'0')ok=false;}}if(ok){string s;for(int i=0;i<N;i++)s+=char('0'+b[i]);sols.push_back(s);}}if(sols.empty())out+="Not Possible\n";else{sort(sols.begin(),sols.end());for(auto&s:sols)out+=s+"\n";}}fwrite(out.data(),1,out.size(),stdout);return 0;}
