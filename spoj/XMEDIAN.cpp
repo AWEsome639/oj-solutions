@@ -1,0 +1,3 @@
+#include <bits/stdc++.h>
+using namespace std;
+int main(){int n;if(scanf("%d",&n)!=1)return 0;priority_queue<int> lo;priority_queue<int,vector<int>,greater<int>> hi;string out;out.reserve((size_t)n*8);char buf[16];for(int k=1;k<=n;k++){int x;scanf("%d",&x);if(lo.empty()||x<=lo.top())lo.push(x);else hi.push(x);int target=(k+1)/2;while((int)lo.size()>target){hi.push(lo.top());lo.pop();}while((int)lo.size()<target){lo.push(hi.top());hi.pop();}while(!hi.empty()&&lo.top()>hi.top()){int a=lo.top();lo.pop();int b=hi.top();hi.pop();lo.push(b);hi.push(a);}int l=sprintf(buf,"%d\n",lo.top());out.append(buf,l);}fwrite(out.data(),1,out.size(),stdout);return 0;}
