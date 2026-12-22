@@ -1,0 +1,3 @@
+#include <bits/stdc++.h>
+using namespace std;
+int main(){int N,Q;if(scanf("%d %d",&N,&Q)!=2)return 0;vector<int> pos(N+1);for(int i=1;i<=N;i++){int v;scanf("%d",&v);pos[v]=i;}int size=1;while(size<N)size<<=1;const int INF=1000000000;vector<int> tree(2*size,INF);for(int v=1;v<=N;v++)tree[size+v-1]=pos[v];for(int i=size-1;i>=1;i--)tree[i]=min(tree[2*i],tree[2*i+1]);string out;out.reserve((size_t)Q*8);char buf[16];while(Q--){int A,B;scanf("%d %d",&A,&B);int l=size+A-1,r=size+B-1,res=INF;while(l<=r){if(l&1){if(tree[l]<res)res=tree[l];l++;}if(!(r&1)){if(tree[r]<res)res=tree[r];r--;}l>>=1;r>>=1;}int len=sprintf(buf,"%d\n",res);out.append(buf,len);}fwrite(out.data(),1,out.size(),stdout);return 0;}
