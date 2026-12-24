@@ -1,0 +1,10 @@
+#include <bits/stdc++.h>
+using namespace std;
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    string S, T;
+    if (!(cin >> S >> T)) return 0;
+    cout << (S.find(T) != string::npos ? "Yes" : "No") << "\n";
+    return 0;
+}
