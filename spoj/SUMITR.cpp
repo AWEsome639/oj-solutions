@@ -1,0 +1,2 @@
+#include<bits/stdc++.h>
+int a[105][105],T,R,i,j;main(){for(scanf("%d",&T);T--;){scanf("%d",&R);for(i=0;i<R;i++)for(j=0;j<=i;j++)scanf("%d",a[i]+j);for(i=R;--i;)for(j=0;j<i;j++)a[i-1][j]+=std::max(a[i][j],a[i][j+1]);printf("%d\n",a[0][0]);}}
