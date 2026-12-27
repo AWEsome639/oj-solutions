@@ -1,21 +1,15 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+// For each n, output floor(log2(n))
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-
     int n;
-    while (cin >> n && n != 0) {
-        int cuts = 0;
-        // Number of pieces needed is floor(log2(n)) + 1.
-        // Each cut increases the number of pieces by one.
-        while (n > 1) {
-            n >>= 1;
-            ++cuts;
-        }
-        cout << cuts << '\n';
+    while (cin >> n && n) {
+        int ans = 0;
+        int t = n;
+        // Find the highest bit set
+        while (t >>= 1) ++ans;
+        cout << ans << endl;
     }
-
     return 0;
 }
