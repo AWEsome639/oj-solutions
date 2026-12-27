@@ -1,20 +1,22 @@
-#include <cstdio>
-#include <algorithm>
+#include <bits/stdc++.h>
+using namespace std;
 
-// The minimum total cost equals the sum of max(a[i-1], a[i]) over all
-// adjacent pairs: every pair boundary must be paid at least its larger
-// endpoint, and merging left to right attains exactly this bound.
 int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
     int n;
-    if (scanf("%d", &n) != 1) return 0;
-    long long ans = 0;
-    int prev = 0;
+    cin >> n;
+    vector<long long> a(n);
     for (int i = 0; i < n; ++i) {
-        int x;
-        if (scanf("%d", &x) != 1) return 0;
-        if (i > 0) ans += std::max(prev, x);
-        prev = x;
+        cin >> a[i];
     }
-    printf("%lld\n", ans);
+
+    long long ans = 0;
+    for (int i = 0; i + 1 < n; ++i) {
+        ans += max(a[i], a[i + 1]);
+    }
+
+    cout << ans << '\n';
     return 0;
 }
