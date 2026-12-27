@@ -1,0 +1,3 @@
+#include <stdio.h>
+long long w[11][11],dp[1<<10][11];
+int main(){int t,n,i,j,m,nm,full;long long cur,v,best;scanf("%d",&t);while(t--){scanf("%d",&n);for(i=0;i<=n;i++)for(j=0;j<=n;j++)if(i!=j)scanf("%lld",&w[i][j]);full=(1<<n)-1;for(m=0;m<=full;m++)for(i=0;i<=n;i++)dp[m][i]=-1;for(i=1;i<=n;i++)dp[1<<(i-1)][i]=w[0][i];for(m=1;m<=full;m++){for(i=1;i<=n;i++){if(!(m&(1<<(i-1))))continue;cur=dp[m][i];if(cur<0)continue;for(j=1;j<=n;j++){if(m&(1<<(j-1)))continue;nm=m|(1<<(j-1));v=cur+w[i][j];if(dp[nm][j]<0||v<dp[nm][j])dp[nm][j]=v;}}}best=-1;for(i=1;i<=n;i++){v=dp[full][i]+w[i][0];if(best<0||v<best)best=v;}printf("%lld\n",best);}return 0;}
