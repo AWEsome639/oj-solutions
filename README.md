@@ -1,5 +1,9 @@
 # OJ 题解集
 
+<p align="center">
+  <img src="https://aka.doubaocdn.com/s/JT3U2Ed3Bg" width="100%" alt="一棵发光的二叉树，其中一条路径亮到末端">
+</p>
+
 个人刷题记录。每份 `.cpp` 是一道题的完整解法（含推导注释），配套 `*_statement.md` 是题面与验证记录。
 
 ## 主线三站
