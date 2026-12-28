@@ -6,6 +6,10 @@
 
 个人刷题记录。每份 `.cpp` 是一道题的完整解法（含推导注释），配套 `*_statement.md` 是题面与验证记录。
 
+<p align="center">
+  <img src="https://aka.doubaocdn.com/s/SrzoVPv8Oz" width="100%" alt="细线网格斜坡上一条螺旋上升的线，终点泛绿光">
+</p>
+
 ## 主线三站
 
 | 平台 | 已 AC | 题解数 | 状态 |
