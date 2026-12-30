@@ -164,21 +164,33 @@ int main(){
                     else {
                         B2p = max(B2p, base[e]-cov);
                         if(tt < f) bL.push_back(base[e]);
-                        else bR.push_back(base[e]);
                     }
                     A2p = max(A2p, base[e]+cov);
                 }
+                // bR indexed by j = m-t'+1 (from right end): t' = m-j+1, j=1..K-1
+                for(int j=1; j<=K-1; j++){
+                    int tt = m - j + 1;
+                    bR.push_back(base[(st+tt-1)%n]);
+                }
                 A2p -= F;
                 for(int e=0;e<n;e++) if(!inG[e]) B1 = max(B1, base[e]);
-                // relaxed corner bound: max_{i,j} ceil((bL[i]+bR[j]-2F+i*K+f*j-2ij)/2)
+                // prefix-max envelopes (coverage profiles are monotone)
+                vector<ll> eL(bL.size()), eR(bR.size());
+                {
+                    ll cur = NEG;
+                    for(int i=0;i<(int)bL.size();i++){ cur = max(cur, bL[i] + (ll)(i+1)*K); eL[i] = cur; }
+                    cur = NEG;
+                    for(int j=0;j<(int)bR.size();j++){ cur = max(cur, bR[j] + (ll)f*(j+1)); eR[j] = cur; }
+                }
+                // relaxed corner bound: max_{i,j} ceil((eL[i]+eR[j]-2F-2ij)/2)
                 ll cornerRelax = NEG;
-                if(!bL.empty() && !bR.empty()){
+                if(!eL.empty() && !eR.empty()){
                     CHT cht;
-                    for(int j=1; j<=(int)bR.size(); j++)
-                        cht.addLine(-(ll)j, bR[j-1] + (ll)f*j);
+                    for(int j=(int)eR.size(); j>=1; j--)
+                        cht.addLine(-(ll)j, eR[j-1]);
                     ll best = NEG;
-                    for(int i=1; i<=(int)bL.size(); i++){
-                        ll v = bL[i-1] + (ll)i*K + cht.query(2LL*i);
+                    for(int i=1; i<=(int)eL.size(); i++){
+                        ll v = eL[i-1] + cht.query(2LL*i);
                         best = max(best, v);
                     }
                     cornerRelax = ceildiv2(best - 2*F);
@@ -210,15 +222,15 @@ int main(){
                         ll x = (lo % 2 == p) ? lo : lo + 1;
                         if(x > hi) continue;
                         bool ok = true;
-                        if(!bL.empty() && !bR.empty()){
+                        if(!eL.empty() && !eR.empty()){
                             CHT cht;
-                            for(int j=1; j<=(int)bR.size(); j++){
-                                ll V = bR[j-1] - F + (ll)f*j - L;
+                            for(int j=(int)eR.size(); j>=1; j--){
+                                ll V = eR[j-1] - F - L;
                                 V += (V + p) & 1;
                                 cht.addLine(-(ll)j, V);
                             }
-                            for(int i=1; i<=(int)bL.size(); i++){
-                                ll U = bL[i-1] - F + (ll)i*K - L;
+                            for(int i=1; i<=(int)eL.size(); i++){
+                                ll U = eL[i-1] - F - L;
                                 U += (U + p) & 1;
                                 if(U + cht.query(2LL*i) > 0){ ok = false; break; }
                             }
