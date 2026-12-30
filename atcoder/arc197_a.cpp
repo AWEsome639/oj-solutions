@@ -1,0 +1,3 @@
+#include <cstdio>
+#include <algorithm>
+int main(){int T;scanf("%d",&T);while(T--){long long H,W;scanf("%lld %lld",&H,&W);static char S[400005];scanf("%s",S);long long len=H+W-2;long long FD=0,FR=0;for(long long i=0;i<len;i++){if(S[i]=='D')FD++;else if(S[i]=='R')FR++;}long long exD=(H-1)-FD,exR=(W-1)-FR;long long ans=0,d=0,r=0;for(long long i=0;i<=len;i++){if(i>0){if(S[i-1]=='D')d++;else if(S[i-1]=='R')r++;}long long lo=std::max(d,i-r-exR);long long hi=std::min(d+exD,i-r);lo=std::max(lo,0LL);hi=std::min(hi,H-1);long long lo2=std::max(lo,i-(W-1));if(hi>=lo2)ans+=hi-lo2+1;}printf("%lld\n",ans);}return 0;}

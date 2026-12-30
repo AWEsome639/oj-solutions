@@ -1,0 +1,2 @@
+#include <cstdio>
+int main(){int n;scanf("%d",&n);static int a[200005],b[200005];for(int i=1;i<=n;i++)scanf("%d",a+i);for(int i=n;i>=1;i--){int s=0;for(int j=2*i;j<=n;j+=i)s^=b[j];b[i]=a[i]^s;}for(int i=1;i<=n;i++){int s=0;for(int j=i;j<=n;j+=i)s^=b[j];if(s!=a[i]){printf("-1\n");return 0;}}int cnt=0;for(int i=1;i<=n;i++)if(b[i])cnt++;printf("%d\n",cnt);for(int i=1;i<=n;i++)if(b[i])printf("%d\n",i);return 0;}

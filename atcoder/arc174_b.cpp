@@ -1,0 +1,2 @@
+#include <cstdio>
+int main(){int T;scanf("%d",&T);while(T--){long long A[6],P[6];for(int i=1;i<=5;i++)scanf("%lld",A+i);for(int i=1;i<=5;i++)scanf("%lld",P+i);long long sum=0,cn=0;for(int i=1;i<=5;i++){sum+=i*A[i];cn+=A[i];}long long d=3*cn-sum;if(d<=0){printf("0\n");continue;}long long c4=P[4],c5=P[5];long long r=(d/2)*c5+(d%2)*c4;long long o2=((d+1)/2)*c5;if(o2<r)r=o2;long long o3=d*c4;if(o3<r)r=o3;printf("%lld\n",r);}return 0;}

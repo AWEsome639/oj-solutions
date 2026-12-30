@@ -1,0 +1,2 @@
+#include <cstdio>
+int main(){int H,W,N;scanf("%d %d",&H,&W);scanf("%d",&N);static int a[10005];for(int i=0;i<N;i++)scanf("%d",a+i);static int g[105][105];int idx=0,rem=a[0],dir=1;for(int i=0;i<H;i++){for(int j=0;j<W;j++){int cc=(dir>0)?j:(W-1-j);while(rem==0&&idx+1<N){idx++;rem=a[idx];}g[i][cc]=idx+1;rem--;}dir=-dir;}for(int i=0;i<H;i++){for(int j=0;j<W;j++){if(j)printf(" ");printf("%d",g[i][j]);}printf("\n");}return 0;}
