@@ -1,0 +1,2 @@
+#include <cstdio>
+int main(){int n,k;scanf("%d%d",&n,&k);long long R,S,P;scanf("%lld%lld%lld",&R,&S,&P);char t[100005];scanf("%s",t);char pick[100005];long long ans=0;for(int i=0;i<n;i++){char need;long long pts;if(t[i]=='r'){need='p';pts=P;}else if(t[i]=='s'){need='r';pts=R;}else{need='s';pts=S;}if(i>=k&&pick[i-k]==need){pick[i]='x';continue;}pick[i]=need;ans+=pts;}printf("%lld\n",ans);return 0;}
