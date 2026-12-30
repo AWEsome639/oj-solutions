@@ -1,8 +1,2 @@
 #include <bits/stdc++.h>
-using namespace std;
-int main() {
-    int p, q;
-    cin >> p >> q;
-    cout << (p ^ q) << endl;
-    return 0;
-}
+int main(){int a,b;if(scanf("%d%d",&a,&b)==2)printf("%d\n",a^b);return 0;}
