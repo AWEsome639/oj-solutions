@@ -1,59 +1,60 @@
-#include <cstdio>
-#include <vector>
+#include <bits/stdc++.h>
 using namespace std;
+typedef long long ll;
 typedef unsigned long long ull;
 
-int main(){
-    static const int LIM = 10000000;              /* sqrt(1e14) */
-    vector<char> isp(LIM+1, 1);
-    isp[0]=isp[1]=0;
-    for(int i=2;(long long)i*i<=LIM;i++) if(isp[i])
-        for(long long j=(long long)i*i;j<=LIM;j+=i) isp[j]=0;
-    vector<int> pr; pr.reserve(700000);
-    for(int i=2;i<=LIM;i++) if(isp[i]) pr.push_back(i);
-    vector<char>().swap(isp);
+int main() {
+    int T;
+    if (scanf("%d", &T) != 1) return 0;
+    // primes up to 1e7 (sqrt(1e14))
+    const int LIM = 10000000;
+    vector<char> comp(LIM + 1, 0);
+    for (int i = 2; (ll)i * i <= LIM; i++)
+        if (!comp[i])
+            for (ll j = (ll)i * i; j <= LIM; j += i) comp[(int)j] = 1;
+    vector<int> primes;
+    primes.reserve(664600);
+    for (int i = 2; i <= LIM; i++) if (!comp[i]) primes.push_back(i);
 
-    int T; if(scanf("%d",&T)!=1) return 0;
-    const int CH = 1<<20;
-    vector<ull> rem(CH);
-    vector<unsigned char> cnt(CH);
-    vector<char> flag;
-    while(T--){
-        ull N,M; scanf("%llu %llu",&N,&M);
-        ull L = M-N+1;
-        flag.assign((size_t)L, 0);
-        for(ull s=N; s<=M; ){
-            ull e = s+CH-1; if(e>M) e=M;
-            int len = (int)(e-s+1);
-            for(int i=0;i<len;i++){ rem[i]=s+i; cnt[i]=0; }
-            for(size_t pi=0; pi<pr.size(); pi++){
-                ull p = (ull)pr[pi];
-                if(p*p>e) break;
-                ull t = ((s+p-1)/p)*p;
-                for(ull m=t; m<=e; m+=p){
-                    int i = (int)(m-s);
-                    while(rem[i]%p==0){ rem[i]/=p; cnt[i]++; if(cnt[i]>2) break; }
+    const int BLK = 1000000;
+    vector<ull> rem(BLK);
+    vector<unsigned char> cnt(BLK);
+    vector<ll> run, best;
+
+    while (T--) {
+        ll N, M;
+        scanf("%lld %lld", &N, &M);
+        run.clear(); best.clear();
+        bool hasBest = false;
+        for (ll lo = N; lo <= M; lo += BLK) {
+            ll hi = min(M, lo + BLK - 1);
+            int len = (int)(hi - lo + 1);
+            for (int i = 0; i < len; i++) { rem[i] = (ull)(lo + i); cnt[i] = 0; }
+            for (size_t pi = 0; pi < primes.size(); pi++) {
+                ll p = primes[pi];
+                if (p * p > hi) break;
+                ll st = ((lo + p - 1) / p) * p;
+                for (ll v = st; v <= hi; v += p) {
+                    int idx = (int)(v - lo);
+                    if (rem[idx] % (ull)p == 0) {
+                        do { rem[idx] /= (ull)p; cnt[idx]++; } while (rem[idx] % (ull)p == 0);
+                    }
                 }
             }
-            for(int i=0;i<len;i++){
-                int om = (int)cnt[i] + (rem[i]>1 ? 1 : 0);
-                if(om==2){ ull v=s+i; flag[(size_t)(v-N)] = (v%2==0)? 1 : 2; }
+            for (int i = 0; i < len; i++) {
+                int c = cnt[i] + (rem[i] > 1 ? 1 : 0);
+                if (c != 2) continue;
+                ll v = lo + i;
+                if (v % 2 == 0) {
+                    run.push_back(v);
+                    if (!hasBest || run.size() > best.size()) { best = run; hasBest = true; }
+                } else {
+                    run.clear();
+                }
             }
-            s = e+1;
         }
-        vector<ull> cur, best;
-        for(ull i=0;i<L;i++){
-            char f = flag[(size_t)i];
-            if(f==0) continue;                 /* not a semiprime: not in the list, does not break a run */
-            if(f==2){ cur.clear(); continue; } /* odd semiprime breaks an even run */
-            cur.push_back(N+i);
-            if(cur.size()>best.size()) best=cur;
-        }
-        printf("%d\n",(int)best.size());
-        for(size_t k=0;k<best.size();k++){
-            if(k) printf(" ");
-            printf("%llu",best[k]);
-        }
+        printf("%d\n", (int)best.size());
+        for (size_t i = 0; i < best.size(); i++) printf(i ? " %lld" : "%lld", best[i]);
         printf("\n");
     }
     return 0;
