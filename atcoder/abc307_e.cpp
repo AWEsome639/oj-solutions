@@ -1,12 +1,19 @@
 #include <bits/stdc++.h>
 using namespace std;
-const long long MOD=998244353;
-long long pw(long long a,long long e){long long r=1%MOD;a%=MOD;while(e){if(e&1)r=r*a%MOD;a=a*a%MOD;e>>=1;}return r;}
+typedef long long ll;
+const ll MOD=998244353;
 int main(){
-    long long N,M; scanf("%lld %lld",&N,&M);
-    long long base=pw(M-1,N);
-    long long add=((M-1)%MOD)*((N%2)?-1:1)%MOD;
-    long long ans=((base+add)%MOD+MOD)%MOD;
-    printf("%lld\n",ans);
+    ios::sync_with_stdio(false); cin.tie(nullptr);
+    ll N,M; 
+    if(!(cin>>N>>M)) return 0;
+    M%=MOD;
+    ll a=1,b=0; // a: last == color1, b: last != color1
+    for(ll i=2;i<=N;i++){
+        ll na=b;
+        ll nb=(a*((M-1+MOD)%MOD) + b*((M-2+MOD)%MOD))%MOD;
+        a=na%MOD; b=nb;
+    }
+    ll ans=(M%MOD)*(b%MOD)%MOD;
+    cout<<ans%MOD<<"\n";
     return 0;
 }
