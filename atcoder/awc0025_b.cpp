@@ -1,0 +1,3 @@
+#include <bits/stdc++.h>
+using namespace std;
+int main(){int H,W,N;if(scanf("%d %d %d",&H,&W,&N)!=3)return 0;vector<string>g(H);long long tot=0;for(int i=0;i<H;i++){char buf[1005];scanf("%1004s",buf);g[i]=buf;for(char c:g[i])if(c=='#')tot++;}static char T[200005];scanf("%200004s",T);int ci=0,cj=0;long long got=0;if(g[0][0]=='#'){g[0][0]='.';got++;}for(int k=0;k<N;k++){char c=T[k];int ni=ci,nj=cj;if(c=='U')ni--;else if(c=='D')ni++;else if(c=='L')nj--;else nj++;if(ni>=0&&ni<H&&nj>=0&&nj<W){ci=ni;cj=nj;if(g[ci][cj]=='#'){g[ci][cj]='.';got++;}}}printf("%lld\n",tot-got);return 0;}

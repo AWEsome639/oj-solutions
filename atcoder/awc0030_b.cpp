@@ -1,0 +1,3 @@
+#include <bits/stdc++.h>
+using namespace std;
+int main(){int N,M;if(scanf("%d %d",&N,&M)!=2)return 0;vector<long long>P(N+1);vector<int>T(N+1);for(int i=1;i<=N;i++)scanf("%lld %d",&P[i],&T[i]);string out;for(int j=0;j<M;j++){int K;scanf("%d",&K);long long mv=LLONG_MAX,mm=LLONG_MAX;for(int k=0;k<K;k++){int s;scanf("%d",&s);if(T[s]==0){if(P[s]<mv)mv=P[s];}else{if(P[s]<mm)mm=P[s];}}if(mv==LLONG_MAX||mm==LLONG_MAX)out+="-1\n";else out+=to_string(mv+mm)+"\n";}fputs(out.c_str(),stdout);return 0;}

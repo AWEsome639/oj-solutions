@@ -1,0 +1,3 @@
+#include <bits/stdc++.h>
+using namespace std;
+int main(){int N,K;if(scanf("%d %d",&N,&K)!=2)return 0;vector<long long>v;for(int i=0;i<N;i++){long long C;int Mi;scanf("%lld %d",&C,&Mi);long long s=0;for(int j=0;j<Mi;j++){long long p;scanf("%lld",&p);s+=p;}if(s-C>0)v.push_back(s-C);}sort(v.rbegin(),v.rend());long long ans=0;for(int i=0;i<(int)v.size()&&i<K;i++)ans+=v[i];printf("%lld\n",ans);return 0;}

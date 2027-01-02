@@ -1,0 +1,3 @@
+#include <bits/stdc++.h>
+using namespace std;
+int main(){int H,W;if(scanf("%d %d",&H,&W)!=2)return 0;vector<string>g(H);for(int i=0;i<H;i++){char buf[4005];scanf("%4004s",buf);g[i]=buf;}vector<vector<char>>ru(H,vector<char>(W,0));for(int i=0;i<H;i++){int cnt[26]={0};for(int j=0;j<W;j++)cnt[g[i][j]-'a']++;for(int j=0;j<W;j++)if(cnt[g[i][j]-'a']==1)ru[i][j]=1;}vector<vector<char>>cu(H,vector<char>(W,0));for(int j=0;j<W;j++){int cnt[26]={0};for(int i=0;i<H;i++)cnt[g[i][j]-'a']++;for(int i=0;i<H;i++)if(cnt[g[i][j]-'a']==1)cu[i][j]=1;}string out;for(int i=0;i<H;i++)for(int j=0;j<W;j++)if(ru[i][j]&&cu[i][j])out+=g[i][j];printf("%s\n",out.c_str());return 0;}

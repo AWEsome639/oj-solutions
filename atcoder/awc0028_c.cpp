@@ -1,0 +1,3 @@
+#include <bits/stdc++.h>
+using namespace std;
+int main(){int N;if(scanf("%d",&N)!=1)return 0;vector<long long>P(N),A(N),B(N);for(int i=0;i<N;i++)scanf("%lld",&P[i]);for(int i=0;i<N;i++)scanf("%lld",&A[i]);for(int i=0;i<N;i++)scanf("%lld",&B[i]);long long diff=0;for(int i=0;i<N;i++)diff+=A[i]-B[i];long long best=diff;for(int i=0;i<N;i++){long long cand=diff-A[i]+P[i];if(cand>best)best=cand;}printf("%lld\n",best);return 0;}
