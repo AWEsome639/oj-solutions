@@ -38,8 +38,7 @@ int main(){
     int l,r,x; cin>>l>>r>>x;
     LL fz=get(x,l)-get(x,r+1), fm=r-l+1;
     LL gg=gcd(fz,fm); fz/=gg; fm/=gg;
-    cout<<fz<<'/'<<fm<<'
-';
+    cout<<fz<<'/'<<fm<<'\n';
   }
   return 0;
 }
